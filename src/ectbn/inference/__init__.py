@@ -1,5 +1,6 @@
 """
-Exact inference for small networks on the enriched joint state space.
+Exact inference for small networks: the enriched joint generator, the CTBN
+amalgamated generator, stationary and transient distributions.
 """
 
 from ectbn.inference.exact import (
@@ -8,6 +9,10 @@ from ectbn.inference.exact import (
     build_joint_generator,
     stationary_distribution,
     exact_availabilities,
+    amalgamated_generator,
+    initial_state_index,
+    transient_distribution,
+    current_state_marginals,
 )
 
 __all__ = [
@@ -16,4 +21,8 @@ __all__ = [
     "build_joint_generator",
     "stationary_distribution",
     "exact_availabilities",
+    "amalgamated_generator",
+    "initial_state_index",
+    "transient_distribution",
+    "current_state_marginals",
 ]

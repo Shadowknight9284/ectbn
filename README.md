@@ -60,11 +60,11 @@ or with pip: `pip install -e ".[suite]"`.
 
 | Module | Contents |
 |---|---|
-| `ectbn.model` | `Component`, `Network`, generator validation, the effective-rate formula |
+| `ectbn.model` | `Component`, `Network`, generator validation, the effective-rate formula; conversion of history-free networks to CTBN intensity matrices (`to_cims`) |
 | `ectbn.states` | enriched-state context of an edge (previous parent state, child state at the parent's last change) |
 | `ectbn.simulate` | exact Gillespie simulation, `Trajectory`, parallel replications |
-| `ectbn.inference` | exact joint generator and stationary distribution for small networks |
-| `ectbn.learn.params` | estimation of baseline rates and couplings |
+| `ectbn.inference` | exact inference for small networks: enriched joint generator, CTBN amalgamated generator, stationary and transient (`expm`) distributions |
+| `ectbn.learn.params` | estimation of baseline rates and couplings; unrestricted CTBN intensity-matrix estimates (`estimate_cims`) |
 | `ectbn.learn.structure` | structure learning (planned; empty) |
 | `ectbn.io` | CSV event logs to and from trajectories |
 | `ectbn.validate` | proportional-hazards and cascade-delay tests |
