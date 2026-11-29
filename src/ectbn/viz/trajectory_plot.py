@@ -4,7 +4,6 @@ Each component shown as a separate row with state vs. time.
 """
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
-import numpy as np
 from pathlib import Path
 from typing import Optional
 from ectbn.simulate.trajectory import Trajectory
@@ -18,8 +17,9 @@ def plot_trajectory(
     """
     Plot each component's state over time as a step function.
 
-    One panel per component, labelled for two-state (working/failed)
-    components.
+    One panel per component. Only two-state components are supported: the
+    y-axis shows states 0 and 1 (labelled Working and Failed), and higher
+    states fall outside the plotted range.
 
     Parameters
     ----------
@@ -39,7 +39,6 @@ def plot_trajectory(
         axes = [axes]
 
     colors = {0: '#2196F3', 1: '#F44336'}
-    state_labels = {0: 'Working', 1: 'Failed'}
 
     for ax, cid in zip(axes, comp_ids):
         times = df['time'].values

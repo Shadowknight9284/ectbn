@@ -22,8 +22,7 @@ exist.
 """
 
 import numpy as np
-import pandas as pd
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Tuple
 import warnings
 
 #: Standard errors above this mean a Firth fit is numerically degenerate.
@@ -168,7 +167,6 @@ def estimate_theta_multi_parent(
     from ectbn.learn.params.separation import check_poisson_mle_existence
 
     pairs = interaction_pairs(n_parents) if include_interactions else []
-    n_theta = n_parents + len(pairs)
 
     # Build design matrix and response
     all_configs = sorted(set(counts.keys()) | set(exposures.keys()))

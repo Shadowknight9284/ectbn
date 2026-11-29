@@ -9,7 +9,7 @@ Validation metrics:
 
 import numpy as np
 from scipy import stats
-from typing import List, Dict, Optional
+from typing import List, Dict
 
 
 def validate_cascade_frequency(

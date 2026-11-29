@@ -17,7 +17,7 @@ Standard error (from Poisson counting process):
 
 import numpy as np
 import pandas as pd
-from typing import Dict, Optional, Tuple
+from typing import Dict, Tuple
 
 
 def estimate_Q_mle(

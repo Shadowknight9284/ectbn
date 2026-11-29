@@ -9,7 +9,6 @@ These are smoke tests that verify:
 
 import pytest
 import numpy as np
-from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")  # must be set before any pyplot import

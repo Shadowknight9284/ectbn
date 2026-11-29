@@ -37,7 +37,6 @@ def test_monotonicity_theta_positive_increases_rate(two_component_network):
     Simulated failure frequency of T1 should be higher under dependency.
     """
     from ectbn.model.network import Network
-    from ectbn.simulate.batch import run_batch
 
     net_dep = two_component_network
     net_indep = Network.from_dict(net_dep.to_dict())

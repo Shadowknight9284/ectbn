@@ -16,7 +16,6 @@ Test procedure:
 
 import numpy as np
 from scipy import stats
-from typing import Optional
 
 
 def proportional_hazards_test(

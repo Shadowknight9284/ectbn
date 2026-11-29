@@ -3,7 +3,6 @@ Figure 1: Directed graph of the component network.
 Uses NetworkX + Matplotlib. Nodes colored by type, edges labeled with theta values.
 """
 import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
 try:
     import networkx as nx
 except ImportError:
