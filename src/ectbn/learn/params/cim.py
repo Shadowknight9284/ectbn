@@ -41,10 +41,27 @@ def estimate_cims(network, trajectories: List) -> Tuple[dict, dict, dict]:
         ``counts[c][(u, k, l)]``: number of ``k -> l`` transitions of ``c``.
     exposures : dict of str to dict of (tuple, int) to float
         ``exposures[c][(u, k)]``: time ``c`` spent in ``k``.
+
+    Notes
+    -----
+    If every trajectory is a :class:`~ectbn.simulate.trajectory.CompactTrajectory`
+    and the compiled backend (``ectbn-fast``) is installed, the counts and
+    exposures are computed by it (counts identical, exposures equal to
+    rounding).
     """
+    from ectbn import _fast
+
     comp_ids = list(network.components)
     counts: Dict[str, Dict[tuple, int]] = {c: defaultdict(int) for c in comp_ids}
     exposures: Dict[str, Dict[tuple, float]] = {c: defaultdict(float) for c in comp_ids}
+
+    if _fast.use_compiled_stats(trajectories):
+        exp_rows, count_rows = _fast.replay_stats(network, trajectories, _fast.MODE_STATES)
+        for slot, key, value in exp_rows:
+            exposures[comp_ids[slot]][(key[1:], key[0])] = value
+        for slot, key, value in count_rows:
+            counts[comp_ids[slot]][(key[2:], key[0], key[1])] = value
+        trajectories = []
 
     for traj in trajectories:
         events = traj.events

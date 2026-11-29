@@ -17,6 +17,12 @@ resolution-markers = [
     "python_full_version < '3.11'",
 ]
 
+[manifest]
+members = [
+    "ectbn",
+    "ectbn-fast",
+]
+
 [[package]]
 name = "cloudpickle"
 version = "3.1.3"
@@ -589,6 +595,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+fast = [
+    { name = "ectbn-fast" },
+]
 suite = [
     { name = "pyyaml" },
 ]
@@ -604,6 +613,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "ectbn-fast", marker = "extra == 'fast'", directory = "cpp" },
     { name = "matplotlib", specifier = ">=3.8" },
     { name = "networkx", specifier = ">=3.2" },
     { name = "numpy", specifier = ">=1.26" },
@@ -612,7 +622,7 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.12" },
     { name = "statsmodels", specifier = ">=0.14" },
 ]
-provides-extras = ["suite"]
+provides-extras = ["fast", "suite"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -622,6 +632,19 @@ dev = [
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "ruff", specifier = ">=0.6" },
 ]
+
+[[package]]
+name = "ectbn-fast"
+version = "0.1.0.dev0"
+source = { directory = "cpp" }
+dependencies = [
+    { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "numpy", specifier = ">=1.24" }]
 
 [[package]]
 name = "exceptiongroup"

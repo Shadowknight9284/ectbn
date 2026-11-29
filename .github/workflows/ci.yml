@@ -31,8 +31,26 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install package, extras and dev group (from uv.lock)
+      - name: Install package, extras (including the compiled backend) and dev group (from uv.lock)
         run: uv sync --locked --all-extras
+      - name: Check the compiled backend is installed
+        run: uv run python -c "import ectbn._fast as f; assert f.available()"
+      - name: Run tests
+        run: uv run pytest tests/
+
+  test-pure-python:
+    # ectbn without the optional compiled backend: its tests must skip and
+    # everything else must pass.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Install package, suite extra and dev group (no compiled backend)
+        run: uv sync --locked --extra suite
+      - name: Check the compiled backend is absent
+        run: uv run python -c "import ectbn._fast as f; assert not f.available()"
       - name: Run tests
         run: uv run pytest tests/
 
@@ -45,5 +63,7 @@ jobs:
           python-version: "3.12"
       - name: Build sdist and wheel
         run: uv build
+      - name: Build the compiled backend (sdist and wheel)
+        run: uv build --package ectbn-fast
       - name: Check package metadata
         run: uvx twine check --strict dist/*

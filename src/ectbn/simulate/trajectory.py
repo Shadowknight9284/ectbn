@@ -251,3 +251,134 @@ class Trajectory:
                     'delay': delay,
                 })
         return cascades
+
+
+class CompactTrajectory(Trajectory):
+    """
+    A trajectory stored as arrays, as produced by the compiled backend.
+
+    It holds one row per transition (time, component, from-state, to-state)
+    plus the initial joint state, about 16 bytes per event, instead of a full
+    copy of the joint and enriched state per event. ``events`` is built from
+    the arrays the first time it is accessed and then cached, so every
+    :class:`Trajectory` method works unchanged; the estimators in
+    :mod:`ectbn.learn.params` read the arrays directly when the compiled
+    backend is installed.
+
+    Parameters
+    ----------
+    initial_states : numpy.ndarray of int
+        State of each component at ``t = 0``, in ``component_ids`` order.
+    times : numpy.ndarray of float
+        Transition times, non-decreasing.
+    components : numpy.ndarray of int
+        Index into ``component_ids`` of the component that moved.
+    from_states, to_states : numpy.ndarray of int
+        Its state before and after the transition.
+    T_max : float
+        End of the observation window.
+    component_ids : list of str
+        Component order.
+    edges : list of (str, str)
+        The network's edges, ``(parent, child)``; needed to rebuild
+        ``Event.states_at_last_parent_transition``.
+    warmup : float
+        As in :class:`Trajectory`.
+    """
+
+    def __init__(self, initial_states, times, components, from_states, to_states,
+                 T_max, component_ids, edges, warmup=0.0):
+        import numpy as np
+
+        self.initial_states = np.asarray(initial_states, dtype=np.int32)
+        self.times = np.asarray(times, dtype=np.float64)
+        self.components = np.asarray(components, dtype=np.int32)
+        self.from_states = np.asarray(from_states, dtype=np.int32)
+        self.to_states = np.asarray(to_states, dtype=np.int32)
+        self.T_max = T_max
+        self.component_ids = list(component_ids)
+        self.edges = list(edges)
+        self.warmup = warmup
+        self._events: Optional[List[Event]] = None
+
+    @classmethod
+    def from_trajectory(cls, trajectory: Trajectory, edges) -> "CompactTrajectory":
+        """
+        Compact form of any trajectory.
+
+        Parameters
+        ----------
+        trajectory : Trajectory
+            Its first event is the initial state; every later event must
+            record ``component``, ``from_state`` and ``to_state``.
+        edges : iterable of (str, str)
+            The network's edges (``list(network.edges)``).
+
+        Returns
+        -------
+        CompactTrajectory
+            Built from the transitions alone: its previous states and
+            child-state-at-parent-change values are replayed from them, as
+            the simulators define them, not copied from ``trajectory``.
+        """
+        ids = list(trajectory.component_ids)
+        index = {c: i for i, c in enumerate(ids)}
+        moves = trajectory.events[1:]
+        if any(ev.component is None for ev in moves):
+            raise ValueError("every event after the first must record a component transition")
+        return cls(
+            initial_states=[trajectory.events[0].states[c] for c in ids],
+            times=[ev.time for ev in moves],
+            components=[index[ev.component] for ev in moves],
+            from_states=[ev.from_state for ev in moves],
+            to_states=[ev.to_state for ev in moves],
+            T_max=trajectory.T_max, component_ids=ids, edges=list(edges), warmup=trajectory.warmup,
+        )
+
+    def _state_at(self, t: float, component_id: str) -> int:
+        import numpy as np
+
+        i = self.component_ids.index(component_id)
+        n_upto = int(np.searchsorted(self.times, t, side="right"))
+        hits = np.flatnonzero(self.components[:n_upto] == i)
+        return int(self.to_states[hits[-1]]) if len(hits) else int(self.initial_states[i])
+
+    @property
+    def n_events(self) -> int:
+        """Number of transitions (``len(events) - 1``)."""
+        return len(self.times)
+
+    @property
+    def events(self) -> List[Event]:
+        """The trajectory as :class:`Event` objects, identical in form to the Python simulator's."""
+        if self._events is None:
+            self._events = self._build_events()
+        return self._events
+
+    def _build_events(self) -> List[Event]:
+        ids = self.component_ids
+        states = {cid: s for cid, s in zip(ids, self.initial_states.tolist())}
+        previous: Dict[str, Optional[int]] = {cid: None for cid in ids}
+        tgt_at = {(s, t): states[t] for (s, t) in self.edges}
+        children: Dict[str, List[str]] = {cid: [] for cid in ids}
+        for s, t in self.edges:
+            children[s].append(t)
+        events = [Event(time=0.0, states=dict(states), component=None, from_state=None, to_state=None,
+                        previous_states=dict(previous), states_at_last_parent_transition=dict(tgt_at))]
+        for t, c, f, to in zip(self.times.tolist(), self.components.tolist(),
+                               self.from_states.tolist(), self.to_states.tolist()):
+            cid = ids[c]
+            previous[cid] = f
+            states[cid] = to
+            for ch in children[cid]:
+                tgt_at[(cid, ch)] = states[ch]
+            events.append(Event(time=t, states=dict(states), component=cid, from_state=f, to_state=to,
+                                previous_states=dict(previous), states_at_last_parent_transition=dict(tgt_at)))
+        return events
+
+    def __repr__(self) -> str:
+        return (f"CompactTrajectory(n_events={self.n_events}, T_max={self.T_max}, "
+                f"warmup={self.warmup}, components={len(self.component_ids)})")
+
+    __eq__ = object.__eq__
+    __hash__ = object.__hash__
