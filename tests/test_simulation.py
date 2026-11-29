@@ -274,3 +274,36 @@ def test_incremental_rate_cache_matches_naive_full_recompute(network_builder, se
         assert e_inc.to_state == e_naive.to_state
         assert e_inc.states == e_naive.states
 
+
+
+# --- max_events truncation is never silent -----------------------------------------
+
+def _two_state_network():
+    from ectbn.model.component import Component
+    from ectbn.model.network import Network
+    net = Network()
+    net.add_component(Component("A", np.array([[-1.0, 1.0], [1.0, -1.0]]), trigger_states={1}))
+    return net
+
+
+def test_truncated_simulation_warns_and_ends_at_last_event():
+    from ectbn.simulate.gillespie import SimulationTruncatedWarning
+    with pytest.warns(SimulationTruncatedWarning):
+        traj = simulate_gillespie(_two_state_network(), T_max=1000.0, seed=0, max_events=10)
+    assert len(traj.events) == 11  # initial record + 10 events
+    # Observation ends at the last simulated event, not at the requested T_max:
+    # no unobserved time is credited to the final state.
+    assert traj.T_max == traj.events[-1].time < 1000.0
+
+
+def test_truncation_before_warmup_ends_raises():
+    with pytest.raises(RuntimeError, match="before the warm-up period ended"):
+        simulate_gillespie(_two_state_network(), T_max=1000.0, warmup=500.0, seed=0, max_events=10)
+
+
+def test_untruncated_simulation_keeps_requested_T_max():
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        traj = simulate_gillespie(_two_state_network(), T_max=50.0, seed=0)
+    assert traj.T_max == 50.0

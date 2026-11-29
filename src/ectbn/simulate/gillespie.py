@@ -30,10 +30,16 @@ Sojourn times are sampled as exp(log(Exp1) - log_total_rate).
 This avoids overflow for any finite theta without clamping the model.
 """
 
+import warnings
+
 import numpy as np
 from typing import Dict, List, Optional
 from ectbn.model.network import Network
 from ectbn.simulate.trajectory import Trajectory, Event
+
+
+class SimulationTruncatedWarning(RuntimeWarning):
+    """The simulation hit ``max_events`` before ``T_max``."""
 
 
 def _log_adjusted_rate(log_base_rate: float, theta_sum: float) -> float:
@@ -147,13 +153,28 @@ def simulate_gillespie(
     seed : int, optional
         RNG seed for reproducibility.
     max_events : int
-        Safety limit on number of events (prevents infinite loops).
+        Safety limit on the number of loop iterations (events plus any
+        ``Q_schedule`` boundaries). If it is reached before ``T_max``, the
+        trajectory ends at the time reached, ``Trajectory.T_max`` is set to
+        that time, and a :class:`SimulationTruncatedWarning` is issued.
 
     Returns
     -------
     Trajectory
         Complete event trajectory. Availability statistics are computed
         over [warmup, T_max] only (see Trajectory.component_availability).
+
+    Raises
+    ------
+    ValueError
+        If ``warmup`` is not in ``[0, T_max)``.
+    RuntimeError
+        If ``max_events`` is reached before the warm-up period ends.
+
+    Warns
+    -----
+    SimulationTruncatedWarning
+        If ``max_events`` is reached before ``T_max``.
 
     Notes
     -----
@@ -311,6 +332,24 @@ def simulate_gillespie(
             previous_states=dict(previous_states),
             states_at_last_parent_transition=dict(states_at_last_parent_transition)
         ))
+
+    else:
+        # max_events loop iterations used up before reaching T_max. The
+        # process was only observed up to the current time t, so end the
+        # trajectory there rather than crediting unobserved time up to T_max
+        # (which would bias exposures and rates downward).
+        if t <= warmup:
+            raise RuntimeError(
+                f"max_events={max_events} was reached at t={t:.6g}, before the "
+                f"warm-up period ended (warmup={warmup}). Increase max_events."
+            )
+        warnings.warn(
+            f"max_events={max_events} was reached at t={t:.6g} before "
+            f"T_max={T_max}; the trajectory ends at t={t:.6g}.",
+            SimulationTruncatedWarning,
+            stacklevel=2,
+        )
+        T_max = t
 
     return Trajectory(
         events=events,
