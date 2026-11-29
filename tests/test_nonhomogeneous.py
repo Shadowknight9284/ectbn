@@ -2,10 +2,10 @@
 import numpy as np
 import pytest
 
-from ctmc_network.core.component import Component
-from ctmc_network.core.network import Network
-from ctmc_network.core.validators import steady_state_availability_2state
-from ctmc_network.simulation.gillespie import simulate_gillespie
+from ectbn.model.component import Component
+from ectbn.model.network import Network
+from ectbn.model.validators import steady_state_availability_2state
+from ectbn.simulate.gillespie import simulate_gillespie
 
 
 def _windowed_availability(trajectory, cid, t_start, t_end, working_states=None):

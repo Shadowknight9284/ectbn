@@ -1,5 +1,5 @@
 """
-Simplest possible ctmc_network example: one 2-state component, no
+Simplest possible ectbn example: one 2-state component, no
 dependencies. Simulates it and checks the simulated availability
 against the exact analytical steady-state value.
 
@@ -8,7 +8,7 @@ Run:
 """
 import numpy as np
 
-from ctmc_network import Component, Network, simulate_gillespie, steady_state_availability_2state
+from ectbn import Component, Network, simulate_gillespie, steady_state_availability_2state
 
 # Q is a generator matrix: off-diagonal entries are transition rates,
 # each row sums to zero. Here: state 0 = "working", state 1 = "failed".

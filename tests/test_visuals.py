@@ -14,15 +14,15 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")  # must be set before any pyplot import
 
-from ctmc_network.core.component import Component
-from ctmc_network.core.network import Network
-from ctmc_network.simulation.gillespie import simulate_gillespie
-from ctmc_network.visualization.dynamic_plots import (
+from ectbn.model.component import Component
+from ectbn.model.network import Network
+from ectbn.simulate.gillespie import simulate_gillespie
+from ectbn.viz.dynamic_plots import (
     plot_simulation_animation,
     plot_rate_matrix_evolution,
     plot_rate_matrix_configurations,
 )
-from ctmc_network.visualization.network_plot import plot_network
+from ectbn.viz.network_plot import plot_network
 
 
 # ---------------------------------------------------------------------------

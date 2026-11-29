@@ -1,9 +1,9 @@
 """Tests for Component and Network classes."""
 import pytest
 import numpy as np
-from ctmc_network.core.component import Component
-from ctmc_network.core.network import Network
-from ctmc_network.core.validators import validate_generator
+from ectbn.model.component import Component
+from ectbn.model.network import Network
+from ectbn.model.validators import validate_generator
 
 
 def test_valid_generator_passes():

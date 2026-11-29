@@ -2,14 +2,14 @@
 import pytest
 import numpy as np
 import pandas as pd
-from ctmc_network.estimation.q_estimator import estimate_Q_mle, estimate_Q_bayesian
-from ctmc_network.estimation.theta_estimator import (
+from ectbn.learn.params.q import estimate_Q_mle, estimate_Q_bayesian
+from ectbn.learn.params.theta import (
     estimate_theta_single_parent,
     estimate_theta_multi_parent,
     interaction_pairs,
 )
-from ctmc_network.estimation.bayesian import estimate_theta_map, estimate_theta_hierarchical_mcmc
-from ctmc_network.estimation.separation import check_separation_single, check_separation_multi
+from ectbn.learn.params.bayesian import estimate_theta_map, estimate_theta_hierarchical_mcmc
+from ectbn.learn.params.separation import check_separation_single, check_separation_multi
 
 
 def test_mle_q_recovers_true_rate():
@@ -319,7 +319,7 @@ def test_hierarchical_mcmc_rejects_empty_fleet():
 # --- Phase 0: exact MLE-existence check and MAP under separation ---------------
 
 def test_poisson_mle_existence_single_zero_cell_is_not_separation():
-    from ctmc_network.estimation.separation import check_poisson_mle_existence
+    from ectbn.learn.params.separation import check_poisson_mle_existence
     X = np.array([[1, 0, 0], [1, 1, 0], [1, 0, 1], [1, 1, 1]])
     # The three positive rows pin down all three parameters, so the MLE exists
     # even though one configuration has zero events.
@@ -330,7 +330,7 @@ def test_poisson_mle_existence_single_zero_cell_is_not_separation():
 
 
 def test_poisson_mle_existence_detects_true_separation():
-    from ctmc_network.estimation.separation import check_poisson_mle_existence
+    from ectbn.learn.params.separation import check_poisson_mle_existence
     X = np.array([[1, 0, 0], [1, 1, 0], [1, 0, 1], [1, 1, 1]])
     # No events whenever parent 1 is active: theta_1 -> -inf.
     assert check_poisson_mle_existence(X, np.array([10, 0, 12, 0])) is False

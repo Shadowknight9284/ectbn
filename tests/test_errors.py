@@ -7,10 +7,10 @@ readiness audit (see CLAUDE.md and the plan file referenced there).
 import numpy as np
 import pytest
 
-from ctmc_network.core.component import Component
-from ctmc_network.core.network import Network
-from ctmc_network.core.validators import validate_generator
-from ctmc_network.simulation.gillespie import simulate_gillespie
+from ectbn.model.component import Component
+from ectbn.model.network import Network
+from ectbn.model.validators import validate_generator
+from ectbn.simulate.gillespie import simulate_gillespie
 
 
 def test_duplicate_add_dependency_raises(two_component_network):

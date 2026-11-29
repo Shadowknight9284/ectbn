@@ -1,16 +1,16 @@
-"""Tests for the simulation suite (ctmc_network.experiments.suite)."""
+"""Tests for the simulation suite (ectbn.suite)."""
 from collections import defaultdict
 from dataclasses import replace
 
 import numpy as np
 import pytest
 
-from ctmc_network.estimation.data_prep import compute_exposures_and_counts
-from ctmc_network.experiments.suite.config import FAMILIES, RunSpec, expand_sweep
-from ctmc_network.experiments.suite.execute import run_metrics
-from ctmc_network.experiments.suite.generators import build_graph, build_network, null_candidates
-from ctmc_network.experiments.suite.run import candidate_stats, run_one
-from ctmc_network.simulation.gillespie import simulate_gillespie
+from ectbn.learn.params.sufficient_stats import compute_exposures_and_counts
+from ectbn.suite.config import FAMILIES, RunSpec, expand_sweep
+from ectbn.suite.execute import run_metrics
+from ectbn.suite.generators import build_graph, build_network, null_candidates
+from ectbn.suite.run import candidate_stats, run_one
+from ectbn.simulate.gillespie import simulate_gillespie
 
 
 @pytest.mark.parametrize("family", FAMILIES)

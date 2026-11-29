@@ -3,11 +3,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from ctmc_network.core.component import Component
-from ctmc_network.core.network import Network
-from ctmc_network.simulation.gillespie import simulate_gillespie
-from ctmc_network.estimation.data_prep import compute_exposures_and_counts
-from ctmc_network.experiments.real_data import (
+from ectbn.model.component import Component
+from ectbn.model.network import Network
+from ectbn.simulate.gillespie import simulate_gillespie
+from ectbn.learn.params.sufficient_stats import compute_exposures_and_counts
+from ectbn.io.event_log import (
     trajectory_to_event_log,
     reconstruct_enriched_trajectory,
     infer_network_topology,
@@ -86,7 +86,7 @@ def test_estimate_Q_from_events_matches_direct_mle():
     traj = simulate_gillespie(net, T_max=50_000.0, seed=3)
     event_df = trajectory_to_event_log(traj)
 
-    from ctmc_network.estimation.q_estimator import estimate_Q_mle
+    from ectbn.learn.params.q import estimate_Q_mle
     g1_df = event_df[event_df['component_id'] == 'G1']
     Q_direct, Q_se_direct, _ = estimate_Q_mle(g1_df, n_states=2)
     Q_hat, Q_se, _ = estimate_Q_from_events(event_df, 'G1', n_states=2)

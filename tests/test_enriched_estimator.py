@@ -13,12 +13,12 @@ section).
 import numpy as np
 import pytest
 
-from ctmc_network.core.component import Component
-from ctmc_network.core.network import Network
-from ctmc_network.simulation.gillespie import simulate_gillespie
-from ctmc_network.estimation.data_prep import compute_exposures_and_counts
-from ctmc_network.estimation.theta_estimator import estimate_theta_single_parent
-from ctmc_network.estimation.enriched_estimator import (
+from ectbn.model.component import Component
+from ectbn.model.network import Network
+from ectbn.simulate.gillespie import simulate_gillespie
+from ectbn.learn.params.sufficient_stats import compute_exposures_and_counts
+from ectbn.learn.params.theta import estimate_theta_single_parent
+from ectbn.learn.params.enriched import (
     compute_exposures_and_counts_by_prev_state,
     estimate_theta_by_previous_state,
     compute_exposures_and_counts_by_tgt_at_event,
