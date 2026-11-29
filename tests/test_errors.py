@@ -1,8 +1,8 @@
 """
 Regression tests for input-validation / error-handling fixes.
 
-Each test corresponds to a specific bug found during the PyPI packaging
-readiness audit (see CLAUDE.md and the plan file referenced there).
+Each test corresponds to a specific bug found during a packaging-readiness
+audit.
 """
 import numpy as np
 import pytest

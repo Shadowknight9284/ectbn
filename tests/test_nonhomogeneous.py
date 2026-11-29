@@ -102,9 +102,7 @@ def test_non_homogeneous_availability_matches_each_regimes_steady_state():
     availability) for [0, 2000), Q2 (much lower availability) for
     [2000, T_max]. Averaged over many replications, the time-average
     availability within each regime's post-settling window must match
-    that regime's own closed-form analytical steady-state - direct
-    verification of paper Section 8.4's "Non-homogeneous GS-CTMC"
-    extension.
+    that regime's own closed-form analytical steady-state.
     """
     Q1 = np.array([[-0.05, 0.05], [1.0, -1.0]])   # high availability regime
     Q2 = np.array([[-0.5, 0.5], [1.0, -1.0]])      # low availability regime (10x failure rate)

@@ -119,7 +119,7 @@ def test_theta_multi_parent_recovers_Q_without_all_inactive_period():
     """
     Dense-graph scenario: the all-parents-inactive configuration
     (0, 0, 0) NEVER occurs (zero exposure), so estimate_Q_mle's
-    "baseline period" approach (Section 6.1's caveat) would have zero
+    "baseline period" approach would have zero
     T_0 and fail. The joint GLM intercept must still recover Q_ul from
     the seven remaining (positive-exposure) configurations, since they
     retain full design-matrix rank without needing the missing one.

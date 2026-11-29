@@ -3,12 +3,9 @@ Tests for the previous-state-stratified (enriched) coupling estimator.
 
 The scenario used throughout (a 3-state parent that can reach its
 trigger state via two different pathways, each carrying a different
-true coupling strength) is the same one used in
-simulation_studies/run_study_ctbn_ablation.py to empirically demonstrate
-that event-triggered coupling is not reducible to a standard CTBN
-conditional intensity matrix (see paper's "Continuous-Time Bayesian
-Networks" related-work subsection and its cross-referenced empirical
-section).
+true coupling strength) is the one in scripts/reproduce_figure.py: a
+fit that uses only the parent's current state, as a CTBN conditional
+intensity matrix does, cannot represent pathway-dependent coupling.
 """
 import numpy as np
 import pytest
@@ -148,7 +145,7 @@ def test_collapsed_estimate_is_biased_away_from_both_true_values():
 # Second enrichment axis: target's own state at the parent's last transition
 # (states_at_last_parent_transition / s_{j|i}^{at_event}).
 #
-# Scenario (matches simulation_studies/run_study_ctbn_ablation_axis2.py):
+# Scenario:
 # parent P (Healthy/Failed) fails and stresses child C's Degraded->Failed
 # transition. Severity depends on whether C was already Degraded when P
 # failed (severe, already-weakened) vs. still Working at that moment

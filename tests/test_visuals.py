@@ -31,7 +31,7 @@ from ectbn.viz.network_plot import plot_network
 
 @pytest.fixture
 def paper_network():
-    """Build the 5-component network from the paper."""
+    """Build a 5-component example network."""
     net = Network()
     # G1: Generator, λ=0.050, μ=0.500
     net.add_component(Component("G1", np.array([[-0.050, 0.050], [0.500, -0.500]]), trigger_states={1}))
@@ -59,7 +59,7 @@ def paper_network():
 
 @pytest.fixture
 def paper_trajectory(paper_network):
-    """Simulate a short trajectory on the paper network."""
+    """Simulate a short trajectory on the example network."""
     return simulate_gillespie(paper_network, T_max=50.0, seed=42)
 
 
@@ -244,12 +244,10 @@ class TestPlotNetwork:
     Regression coverage for a bug where edge labels indexed
     `network.edges[...]` as if it were still a 2D matrix; since
     Network.add_dependency always broadcasts to a 5D tensor internally
-    (see CLAUDE.md), `theta[0, 1]` returned an ndarray slice rather than
+    (see Network.add_dependency), `theta[0, 1]` returned an ndarray slice rather than
     a scalar, and the f-string format spec crashed with
     `TypeError: unsupported format string passed to numpy.ndarray.__format__`.
-    This was only caught by running the paper's actual experiment runner
-    end-to-end, not by any existing test - plot_network() itself had no
-    test coverage at all before this.
+    plot_network() had no test coverage before this.
     """
 
     def test_runs_without_error(self, paper_network, tmp_path):
