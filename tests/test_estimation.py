@@ -355,19 +355,33 @@ def test_theta_map_finite_when_n1_is_zero():
 
 # --- Firth convergence is never silent -------------------------------------------
 
-# A design from a simulation sweep (chain family, child C012, step 0) where the
-# BFGS search drifts to theta = -29.5 with SE ~ 1e4 while reporting success. The
-# exact Firth optimum is finite here (theta ~ -0.39), so this is numerical.
+# A design from a simulation sweep (chain family, child C012, step 0). The earlier
+# BFGS implementation returned theta = -29.5 with SE ~ 1e4 here while reporting
+# success. The design is saturated (3 configurations, 3 parameters), so the Firth
+# estimate is known exactly: every fitted mean equals y + 1/2.
 _FIRTH_BAD_X = np.array([[1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [1.0, 0.0, 1.0]])
 _FIRTH_BAD_Y = np.array([128.0, 0.0, 0.0])
 _FIRTH_BAD_T = np.array([6568.0736753352385, 37.83611676726244, 20.002169797838175])
 
 
-def test_firth_warns_when_it_does_not_converge_to_a_reliable_value():
-    from ectbn.learn.params.theta import FirthConvergenceWarning, _firth_poisson
-    with pytest.warns(FirthConvergenceWarning):
+def test_firth_matches_exact_solution_on_saturated_separated_design():
+    import warnings
+    from ectbn.learn.params.theta import _firth_poisson
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
         beta, se = _firth_poisson(_FIRTH_BAD_X, _FIRTH_BAD_Y, np.log(_FIRTH_BAD_T), 2)
-    assert np.max(se) > 1e3  # output itself is unchanged; only flagged
+    rate = (_FIRTH_BAD_Y + 0.5) / _FIRTH_BAD_T
+    expected = np.array([np.log(rate[0]), np.log(rate[1] / rate[0]), np.log(rate[2] / rate[0])])
+    np.testing.assert_allclose(beta, expected, atol=1e-8)
+    assert beta[1] == pytest.approx(-0.3924, abs=1e-4)
+    assert np.all(se < 2)
+
+
+def test_firth_warns_on_rank_deficient_design():
+    from ectbn.learn.params.theta import FirthConvergenceWarning, _firth_poisson
+    X = np.array([[1.0, 0.0, 0.0], [1.0, 1.0, 1.0]])  # parents always active together
+    with pytest.warns(FirthConvergenceWarning, match="rank-deficient"):
+        _firth_poisson(X, np.array([10.0, 0.0]), np.log(np.array([100.0, 20.0])), 2)
 
 
 def test_firth_does_not_warn_on_a_well_behaved_separated_fit():
