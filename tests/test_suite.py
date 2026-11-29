@@ -1,6 +1,5 @@
 """Tests for the simulation suite (ectbn.suite)."""
 from collections import defaultdict
-from dataclasses import replace
 
 import numpy as np
 import pytest

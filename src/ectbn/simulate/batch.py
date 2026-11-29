@@ -12,10 +12,9 @@ Key changes (Round 3):
 
 import numpy as np
 from multiprocessing import Pool
-from typing import Dict, List, Optional, Tuple, FrozenSet
+from typing import Dict, Optional, Tuple, FrozenSet
 from ectbn.model.network import Network
 from ectbn.simulate.gillespie import simulate_gillespie
-from ectbn.simulate.trajectory import Trajectory
 
 
 def _run_one(args: tuple) -> dict:

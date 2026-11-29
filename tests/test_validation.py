@@ -1,5 +1,4 @@
 """Tests for validation and assumption checking correctness."""
-import pytest
 import numpy as np
 from ectbn.validate.ph_test import proportional_hazards_test
 from ectbn.validate.cascade import (

@@ -2,7 +2,6 @@
 Data preparation and log parsing utilities for CTMC parameter estimation.
 """
 
-import numpy as np
 from typing import Dict, List, Tuple
 from ectbn.model.network import Network
 from ectbn.simulate.trajectory import Trajectory

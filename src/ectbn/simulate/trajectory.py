@@ -9,8 +9,7 @@ A Trajectory stores the sequence of Events and provides methods to:
   - Compute system availability
 """
 
-import numpy as np
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import List, Optional, Dict, Tuple
 
 

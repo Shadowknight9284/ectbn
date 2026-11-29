@@ -90,7 +90,7 @@ def check_separation_multi(
     separated = False
 
     # Check 1: any configuration with y==0 where a_i==1 for some i
-    for i in range(n_configs := len(y)):
+    for i in range(len(y)):
         if y[i] == 0:
             # Any parent active in this configuration?
             if X[i, 1:].sum() > 0:

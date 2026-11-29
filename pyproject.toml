@@ -72,5 +72,12 @@ line-length = 100
 target-version = "py310"
 src = ["src", "tests"]
 
+[tool.ruff.lint]
+# Errors only (pinned so new ruff releases do not change what CI enforces).
+# E741 is ignored because `l` is the standard name for a destination state
+# (k -> l); E702 (several statements on one line) is a style choice.
+select = ["E4", "E7", "E9", "F"]
+ignore = ["E741", "E702"]
+
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"

@@ -49,9 +49,9 @@ def plot_availability_comparison(
     ]
 
     fig, ax = plt.subplots(figsize=figsize)
-    bars1 = ax.bar(x - width/2, indep_vals, width, label='Independent model',
+    ax.bar(x - width/2, indep_vals, width, label='Independent model',
                     color='#4472C4', alpha=0.85)
-    bars2 = ax.bar(x + width/2, dep_vals, width, label='Dependent model',
+    ax.bar(x + width/2, dep_vals, width, label='Dependent model',
                     color='#ED7D31', alpha=0.85,
                     yerr=dep_err, capsize=5, error_kw={'linewidth': 1.5})
 
