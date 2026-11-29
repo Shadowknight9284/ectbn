@@ -1,0 +1,82 @@
+# ectbn
+
+**Coupled continuous-time Markov chains with event-triggered enriched state.**
+
+> **Status: research code. v0.1 is coming in December 2026.** The API will change before then.
+> In particular, the package currently imports as `ctmc_network`; it becomes `ectbn` in v0.1.
+
+`ectbn` models cascading failures in networks of interacting components. Each component is
+its own continuous-time Markov chain, and a directed edge multiplies a child's transition rate
+by $e^{\theta}$ when the parent is in a trigger context. This is a generalization of CTBN-style
+factored models: CTBN tools (for example `pyagrum.ctbn` in pyAgrum) condition a node's rates
+on its parents' **current** states only. In `ectbn` the coupling can also depend on **how the
+parent got there** (its previous state) and on **the child's state when the parent last
+changed**. With no enrichment and one parent per node, the model reduces to a CTBN. The
+package simulates the joint process exactly without building its exponentially large joint
+state space, and estimates the couplings from event logs. The work is motivated by coupled
+failures in power grids and other engineered networks; an application to grid outage data is
+in progress.
+
+## Why the enriched state matters
+
+![Enriched-state ablation](docs/figures/ablation.png)
+
+A parent component can fail suddenly (Healthy → Failed) or gradually (Healthy → Degraded →
+Failed), and here the true coupling onto its child is 2.5 for a sudden failure and 0.3 for a
+gradual one. Both pathways end in the same current state, so a fit that uses only the
+parent's current state returns one pooled value, 1.83, far from both. Fitting with the
+parent's previous state recovers both: 2.52 and 0.27. (Simulated data: 60 replications of
+20,000 days, seed 303; 95% intervals are narrower than the markers.) Regenerate it with
+`python scripts/reproduce_figure.py`.
+
+## What's in the package
+
+- **Model.** Components with a generator matrix $Q$ (validated on construction), trigger
+  states, optional piecewise-constant time-varying rates, and directed edges whose coupling
+  can be indexed by the parent's previous state, its current state, and the child's state at
+  the parent's last transition. Transition rates are $Q_{kl}\,\exp\!\big(\sum_{\text{parents}} \theta\big)$.
+- **Exact simulation.** A Gillespie direct-method simulator that only recomputes the rates a
+  transition can change.
+- **Estimation.** Baseline rates by maximum likelihood or Bayesian updating; couplings by
+  Poisson log-linear regression, with an exact test for whether the MLE exists and Firth's
+  penalized estimator when it does not; estimators stratified by each enrichment axis;
+  Bayesian and hierarchical estimates.
+- **Checks.** An exact continuous-time likelihood-ratio test for proportional hazards; a test
+  on cascade delays; exact stationary solutions for small networks.
+- **Tools.** Import of multi-component event logs from CSV; YAML-driven simulation sweeps
+  with an HTML report.
+
+## Install
+
+Not on PyPI yet. From a clone of this repository:
+
+```bash
+pip install -e ".[dev]"
+pytest tests/
+```
+
+## Citation
+
+If you use this software, please cite it (see also [`CITATION.cff`](CITATION.cff)):
+
+```bibtex
+@software{tikkawar_ectbn_2026,
+  author = {Tikkawar, Pranav},
+  title  = {ectbn: Coupled continuous-time Markov chains with event-triggered enriched state},
+  year   = {2026},
+  url    = {https://github.com/Shadowknight9284/ectbn}
+}
+```
+
+## Acknowledgments
+
+This work began as an independent study at Rutgers University under the supervision of
+Prof. Michael LuValle (Department of Statistics). Thanks to Robert Mieth for helpful
+discussions.
+
+Parts of the code and documentation were written with AI assistance; what was written and how
+it was checked is logged in [`AI_USAGE.md`](AI_USAGE.md).
+
+## License
+
+BSD 3-Clause. See [`LICENSE`](LICENSE).

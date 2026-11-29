@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "ectbn: Coupled continuous-time Markov chains with event-triggered enriched state"
+abstract: >-
+  A Python library for networks of coupled continuous-time Markov chains in which a
+  directed edge multiplies a child's transition rates when the parent is in a trigger
+  context that can depend on the parent's previous state and on the child's state when
+  the parent last changed. It provides exact simulation without building the joint state
+  space and estimation of the couplings from event logs.
+authors:
+  - family-names: Tikkawar
+    given-names: Pranav
+    orcid: "https://orcid.org/0009-0009-3368-3083"
+license: BSD-3-Clause
+repository-code: "https://github.com/Shadowknight9284/ectbn"
+keywords:
+  - continuous-time Markov chain
+  - continuous-time Bayesian network
+  - cascading failures
+  - reliability
+  - Gillespie algorithm
