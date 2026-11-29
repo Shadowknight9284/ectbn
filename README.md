@@ -10,7 +10,10 @@ by $e^{\theta}$ when the parent is in a trigger context. This is a generalizatio
 factored models: CTBN tools (for example `pyagrum.ctbn` in pyAgrum) condition a node's rates
 on its parents' **current** states only. In `ectbn` the coupling can also depend on **how the
 parent got there** (its previous state) and on **the child's state when the parent last
-changed**. With no enrichment and one parent per node, the model reduces to a CTBN. The
+changed**. Without enrichment (and with rates constant in time), a network is exactly a
+CTBN whose intensity matrices have a product form, each parent multiplying a rate by its own
+factor; `ectbn.model.to_cims` converts it. With one parent per node, any CTBN can be written
+this way, provided each transition is possible under every parent state or under none. The
 package simulates the joint process exactly without building its exponentially large joint
 state space, and estimates the couplings from event logs. The work is motivated by coupled
 failures in power grids and other engineered networks; an application to grid outage data is
