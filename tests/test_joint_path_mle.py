@@ -83,38 +83,30 @@ def test_fit_joint_theta_mle_raises_for_unknown_edge():
         fit_joint_theta_mle(net, traj, [('B', 'A')])
 
 
-def test_joint_mle_reduces_bidirectional_feedback_bias():
+def test_joint_mle_equals_closed_form_given_the_same_baseline_under_feedback():
     """
-    The paper's Section 7.4 finding: the exogenous-conditional estimator
-    is biased under bidirectional feedback (parent and child mutually
-    accelerate each other, so treating the parent's path as exogenous
-    ignores that the child's own state also influences the parent).
-    The joint path-likelihood estimator fits both directions'
-    likelihood simultaneously through the true joint generator, so it
-    should recover the shared true theta with smaller average bias than
-    the exogenous estimator, averaged over several replications to
-    average out simulation noise.
+    The path likelihood factorizes over (component, transition), so under
+    bidirectional feedback the joint fit (baseline rates held at their true
+    values) must equal the closed-form single-parent estimate computed with
+    the same baseline rate, log(n_1 / (T_1 * lambda_0)). An earlier version
+    of this test compared the joint fit (given the true baseline) against
+    the closed form with an *estimated* baseline and attributed the
+    difference to "feedback bias"; that difference comes only from the
+    baseline being known.
     """
     true_theta = 0.6
-    n_reps = 8
-    exogenous_errors = []
-    joint_errors = []
-
-    for seed in range(n_reps):
+    lam = 0.05  # baseline 0 -> 1 rate of both components in _build_bidirectional_network
+    for seed in range(3):
         net = _build_bidirectional_network(theta=true_theta)
         traj = simulate_gillespie(net, T_max=8000.0, seed=seed)
+        exposures, counts = compute_exposures_and_counts(net, [traj])
 
-        exo_ab = _exogenous_estimate(net, traj, 'B')
-        exo_ba = _exogenous_estimate(net, traj, 'A')
-        exogenous_errors.append(abs(exo_ab - true_theta))
-        exogenous_errors.append(abs(exo_ba - true_theta))
+        theta_hat, _ = fit_joint_theta_mle(
+            _build_bidirectional_network(theta=true_theta), traj, [('A', 'B'), ('B', 'A')])
 
-        net_for_joint = _build_bidirectional_network(theta=true_theta)
-        theta_hat, _ = fit_joint_theta_mle(net_for_joint, traj, [('A', 'B'), ('B', 'A')])
-        joint_errors.append(abs(theta_hat[0] - true_theta))
-        joint_errors.append(abs(theta_hat[1] - true_theta))
-
-    mean_exogenous_error = np.mean(exogenous_errors)
-    mean_joint_error = np.mean(joint_errors)
-
-    assert mean_joint_error < mean_exogenous_error
+        for fitted, child in zip(theta_hat, ['B', 'A']):
+            n_1 = counts[child].get((0, 1, (1,)), 0)
+            T_1 = exposures[child].get((0, (1,)), 0.0)
+            assert n_1 > 0
+            closed_form = np.log(n_1 / (T_1 * lam))
+            assert fitted == pytest.approx(closed_form, abs=1e-4)

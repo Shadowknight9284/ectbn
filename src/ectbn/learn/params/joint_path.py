@@ -1,40 +1,40 @@
 """
-Joint path-likelihood estimation for coupling weights, without the
-exogenous-parent conditioning assumption.
+Coupling estimation by numerical maximization of the exact path likelihood.
 
-estimate_theta_single_parent/estimate_theta_multi_parent condition on
-the realized parent path, treating it as an exogenous covariate process
-(paper Section 6.2, "Conditional Likelihood Perspective"). Under mutual
-or bidirectional dependencies, this conditioning is an approximation -
-Section 7.4 quantifies its bias empirically (up to -44% at theta=0.25
-in the paper's two-node feedback study) and Section 8.3's limitation 1
-names the fix: "writing the joint density of both parent transitions
-and target transitions over their joint history... eliminates the
-feedback bias."
+For a trajectory observed over the whole network, the continuous-time path
+log-likelihood is::
 
-This module implements that joint density directly. For a small
-sub-network and its observed Trajectory, the exact continuous-time path
-log-likelihood is:
+    log L = sum over intervals of -(total rate in the interval) * duration
+          + sum over transitions of log(rate of the transition that fired)
 
-    log L(theta) = sum_i [ -Lambda_total(s_i) * dt_i ]
-                 + sum_{observed transitions} log( rate(from -> to | s) )
+with rates from :meth:`ectbn.Network.get_effective_rate`, the same rates
+the simulator uses. :func:`fit_joint_theta_mle` maximizes it over the
+scalar coupling ``theta[k, l]`` of chosen edges, holding **every other
+parameter, including the baseline rates Q, at the values stored in the
+network**.
 
-where Lambda_total(s) is the sum of ALL active transition rates at
-joint state s (computed via Network.get_all_effective_rates) and each
-observed transition's rate is Network.get_effective_rate evaluated at
-the state immediately preceding it. Both use the same rate machinery
-the Gillespie simulator itself uses (Network.get_effective_rate), so a
-component's own rate correctly depends on its parents' realized paths
-- including a parent that is itself being fit as a child of the other
-component, which is exactly the feedback case the exogenous estimators
-approximate away.
+Relation to the other estimators
+--------------------------------
+The log-likelihood is a sum of one term per (component, transition) pair,
+and each term depends only on that pair's own parameters (its baseline rate
+and the couplings into it); the parents' paths enter only as observed
+covariates. Maximizing over all parameters at once therefore gives the
+same estimates as fitting each (component, transition) separately, which
+is what :func:`ectbn.learn.params.estimate_theta_single_parent` and
+:func:`ectbn.learn.params.estimate_theta_multi_parent` do. This holds also
+under feedback (two components influencing each other): treating the
+parents' paths as given does not bias those estimators.
 
-Scope: fits a single scalar theta[k,l] weight per edge (the
-"simplified scalar parameterisation" used throughout Section 6 and the
-paper's illustrative examples - broadcast across all source-transition
-and target-context positions the same way Network.add_dependency
-broadcasts a 2D input), not independently-varying 5D enriched tensor
-entries.
+What this module adds is the ability to hold the baseline rates fixed at
+known or assumed values. Given the same baseline rate, its estimate
+coincides with the closed-form single-parent estimate (see
+``tests/test_joint_path_mle.py``). It is useful for likelihood evaluation,
+profile likelihoods, and checking other estimators on small networks; it
+is slow on large ones.
+
+Only a single scalar ``theta[k, l]`` per edge is fitted, applied wherever a
+2-D coupling would apply (every trigger state of the parent, any previous
+state, any child context), not independent entries of a 5-D tensor.
 """
 
 from typing import List, Optional, Sequence, Tuple
@@ -148,46 +148,43 @@ def fit_joint_theta_mle(
     initial_theta: Optional[np.ndarray] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """
-    Numerically maximize the exact joint CTMC path likelihood over the
-    theta[k, l] entries of `edges`, given one observed Trajectory.
+    Maximize the exact path likelihood over the couplings of chosen edges.
 
-    Unlike estimate_theta_single_parent/estimate_theta_multi_parent,
-    this does not condition on any parent's path as exogenous - every
-    component's rate (including a component that is itself a parent of
-    another fitted edge) is evaluated through the same
-    Network.get_effective_rate machinery the simulator uses, so mutual/
-    bidirectional feedback is accounted for directly by the likelihood
-    rather than approximated.
-
-    Each edge in `network` must already exist (added via
-    Network.add_dependency, 2D or 5D input - both end up stored as 5D,
-    see _set_scalar_theta) before calling this; only its scalar [k, l]
-    weight is optimized, `network.edges` is mutated in place to hold
-    the fitted values on return.
+    Uses Nelder-Mead on :func:`joint_path_log_likelihood`. Every parameter
+    other than the fitted couplings, including the baseline generator matrices,
+    is held at the values stored in ``network``; the baseline rates are not
+    estimated. See the module docstring for how this relates to the
+    per-transition estimators.
 
     Parameters
     ----------
-    network : Network
-        Must already contain every component referenced by `edges`,
-        with dependency edges already added via Network.add_dependency.
-    trajectory : Trajectory
-        One observed (simulated or real, via
-        experiments.real_data.reconstruct_enriched_trajectory)
-        trajectory over the full network.
-    edges : list of (source_id, target_id)
-        Which edges' theta[k, l] entries to fit jointly.
-    k, l : int
-        Target transition pair (same k, l for every edge).
-    initial_theta : np.ndarray, optional
-        Starting point for optimization. Defaults to all zeros.
+    network : ectbn.Network
+        Network containing every edge in ``edges`` (added with
+        :meth:`ectbn.Network.add_dependency`). **Modified in place**: on return
+        the edges hold the fitted values.
+    trajectory : ectbn.Trajectory
+        Observed or simulated trajectory over the whole network, e.g. from
+        :func:`ectbn.io.reconstruct_enriched_trajectory`.
+    edges : list of (str, str)
+        Edges whose ``theta[k, l]`` is fitted.
+    k, l : int, optional
+        Child transition (the same for every edge; default 0 -> 1).
+    initial_theta : numpy.ndarray, optional
+        Starting point. Defaults to zeros.
 
     Returns
     -------
-    theta_hat : np.ndarray, shape (len(edges),)
-        Jointly-fitted theta[k, l] for each edge, in `edges` order.
-    theta_se : np.ndarray, shape (len(edges),)
-        Standard errors from the numerically-differentiated Hessian of
-        the log-likelihood at theta_hat.
+    theta_hat : numpy.ndarray, shape (len(edges),)
+        Fitted couplings, in the order of ``edges``.
+    theta_se : numpy.ndarray, shape (len(edges),)
+        Standard errors from a numerical Hessian of the log-likelihood (NaN if
+        the Hessian is singular). They are conditional on the fixed baseline
+        rates, so they do not include uncertainty about those rates.
+
+    Raises
+    ------
+    ValueError
+        If an edge in ``edges`` is not in ``network.edges``.
     """
     from scipy.optimize import minimize
 
