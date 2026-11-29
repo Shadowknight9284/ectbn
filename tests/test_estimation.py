@@ -2,14 +2,14 @@
 import pytest
 import numpy as np
 import pandas as pd
-from ctmc_network.estimation.q_estimator import estimate_Q_mle, estimate_Q_bayesian
-from ctmc_network.estimation.theta_estimator import (
+from ectbn.learn.params.q import estimate_Q_mle, estimate_Q_bayesian
+from ectbn.learn.params.theta import (
     estimate_theta_single_parent,
     estimate_theta_multi_parent,
     interaction_pairs,
 )
-from ctmc_network.estimation.bayesian import estimate_theta_map, estimate_theta_hierarchical_mcmc
-from ctmc_network.estimation.separation import check_separation_single, check_separation_multi
+from ectbn.learn.params.bayesian import estimate_theta_map, estimate_theta_hierarchical_mcmc
+from ectbn.learn.params.separation import check_separation_single, check_separation_multi
 
 
 def test_mle_q_recovers_true_rate():
@@ -119,7 +119,7 @@ def test_theta_multi_parent_recovers_Q_without_all_inactive_period():
     """
     Dense-graph scenario: the all-parents-inactive configuration
     (0, 0, 0) NEVER occurs (zero exposure), so estimate_Q_mle's
-    "baseline period" approach (Section 6.1's caveat) would have zero
+    "baseline period" approach would have zero
     T_0 and fail. The joint GLM intercept must still recover Q_ul from
     the seven remaining (positive-exposure) configurations, since they
     retain full design-matrix rank without needing the missing one.
@@ -319,7 +319,7 @@ def test_hierarchical_mcmc_rejects_empty_fleet():
 # --- Phase 0: exact MLE-existence check and MAP under separation ---------------
 
 def test_poisson_mle_existence_single_zero_cell_is_not_separation():
-    from ctmc_network.estimation.separation import check_poisson_mle_existence
+    from ectbn.learn.params.separation import check_poisson_mle_existence
     X = np.array([[1, 0, 0], [1, 1, 0], [1, 0, 1], [1, 1, 1]])
     # The three positive rows pin down all three parameters, so the MLE exists
     # even though one configuration has zero events.
@@ -330,7 +330,7 @@ def test_poisson_mle_existence_single_zero_cell_is_not_separation():
 
 
 def test_poisson_mle_existence_detects_true_separation():
-    from ctmc_network.estimation.separation import check_poisson_mle_existence
+    from ectbn.learn.params.separation import check_poisson_mle_existence
     X = np.array([[1, 0, 0], [1, 1, 0], [1, 0, 1], [1, 1, 1]])
     # No events whenever parent 1 is active: theta_1 -> -inf.
     assert check_poisson_mle_existence(X, np.array([10, 0, 12, 0])) is False
@@ -351,3 +351,41 @@ def test_theta_map_finite_when_n1_is_zero():
                              bounds=(-20, 20), method="bounded").x
     assert theta_map == pytest.approx(direct, abs=1e-5)
     assert theta_map < 0  # no events while active pulls theta below the prior mean
+
+
+# --- Firth convergence is never silent -------------------------------------------
+
+# A design from a simulation sweep (chain family, child C012, step 0) where the
+# BFGS search drifts to theta = -29.5 with SE ~ 1e4 while reporting success. The
+# exact Firth optimum is finite here (theta ~ -0.39), so this is numerical.
+_FIRTH_BAD_X = np.array([[1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [1.0, 0.0, 1.0]])
+_FIRTH_BAD_Y = np.array([128.0, 0.0, 0.0])
+_FIRTH_BAD_T = np.array([6568.0736753352385, 37.83611676726244, 20.002169797838175])
+
+
+def test_firth_warns_when_it_does_not_converge_to_a_reliable_value():
+    from ectbn.learn.params.theta import FirthConvergenceWarning, _firth_poisson
+    with pytest.warns(FirthConvergenceWarning):
+        beta, se = _firth_poisson(_FIRTH_BAD_X, _FIRTH_BAD_Y, np.log(_FIRTH_BAD_T), 2)
+    assert np.max(se) > 1e3  # output itself is unchanged; only flagged
+
+
+def test_firth_does_not_warn_on_a_well_behaved_separated_fit():
+    import warnings
+    from ectbn.learn.params.theta import _firth_poisson
+    X = np.array([[1, 0, 0], [1, 1, 0], [1, 0, 1], [1, 1, 1]], float)
+    y = np.array([40.0, 0.0, 30.0, 0.0])
+    T = np.array([400.0, 50.0, 300.0, 40.0])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        beta, se = _firth_poisson(X, y, np.log(T), 2)
+    assert np.all(np.isfinite(beta)) and np.all(se < 10)
+
+
+def test_theta_multi_parent_raises_without_any_exposure():
+    # Previously returned theta = 0, SE = 1, Q = NaN, which reads as a real
+    # (null) estimate.
+    with pytest.raises(ValueError, match="no configuration has positive exposure"):
+        estimate_theta_multi_parent({(0, 1): 3}, {(0, 0): 0.0, (0, 1): 0.0}, 2, 0, 1)
+    with pytest.raises(ValueError, match="no configuration has positive exposure"):
+        estimate_theta_multi_parent({}, {}, 2, 0, 1)

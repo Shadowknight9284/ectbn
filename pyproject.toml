@@ -1,11 +1,11 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
 
 [project]
-name = "ctmc-network"
+name = "ectbn"
 dynamic = ["version"]
-description = "Graph-structured continuous-time Markov chain simulator for coupled cascade-failure analysis in interdependent networks"
+description = "Coupled continuous-time Markov chains with event-triggered enriched state: exact simulation and estimation"
 readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
@@ -13,7 +13,7 @@ authors = [
     {name = "Pranav Tikkawar", email = "146786935+Shadowknight9284@users.noreply.github.com"},
 ]
 requires-python = ">=3.10"
-keywords = ["ctmc", "markov-chain", "reliability", "cascading-failure", "simulation", "gillespie"]
+keywords = ["ctmc", "ctbn", "markov-chain", "reliability", "cascading-failure", "simulation", "gillespie"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
@@ -39,24 +39,36 @@ Repository = "https://github.com/Shadowknight9284/ectbn"
 Issues = "https://github.com/Shadowknight9284/ectbn/issues"
 
 [project.optional-dependencies]
-# Simulation suite (python -m ctmc_network.experiments.suite): sweep files are YAML.
+# Simulation suite (python -m ectbn.suite): sweep files are YAML.
 suite = [
     "pyyaml>=6.0",
 ]
+
+[dependency-groups]
 dev = [
     "pytest>=8.0",
     "pytest-cov>=4.1",
-    "black>=24.0",
-    "ruff>=0.3",
-    "jupyter>=1.0",
+    "ruff>=0.6",
+    "pyyaml>=6.0",
 ]
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.hatch.version]
+path = "src/ectbn/__init__.py"
 
-[tool.setuptools.dynamic]
-version = {attr = "ctmc_network.__version__"}
+[tool.hatch.build.targets.wheel]
+packages = ["src/ectbn"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/ectbn", "tests", "LICENSE", "README.md", "CITATION.cff"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-v --tb=short"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"

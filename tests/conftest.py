@@ -1,8 +1,8 @@
 """Shared fixtures for all tests."""
 import pytest
 import numpy as np
-from ctmc_network.core.component import Component
-from ctmc_network.core.network import Network
+from ectbn.model.component import Component
+from ectbn.model.network import Network
 
 
 @pytest.fixture

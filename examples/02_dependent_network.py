@@ -2,7 +2,7 @@
 Build a small dependency graph: an upstream "generator" component whose
 failure increases a downstream "transformer" component's failure rate.
 
-This is the core modeling idea in ctmc_network: when the generator
+This is the core modeling idea in ectbn: when the generator
 enters a trigger state (here, state 1 = "failed"), the transformer's
 transition rates get scaled by exp(theta) rather than modified
 additively - this keeps rates non-negative for any real theta.
@@ -12,7 +12,7 @@ Run:
 """
 import numpy as np
 
-from ctmc_network import Component, Network, simulate_gillespie
+from ectbn import Component, Network, simulate_gillespie
 
 Q_generator = np.array([
     [-0.05, 0.05],

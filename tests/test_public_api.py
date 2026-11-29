@@ -1,9 +1,9 @@
 """
 Locks in the top-level public API contract: an external user should be
 able to import the "build a network and simulate it" surface directly
-from ctmc_network, without knowing internal submodule paths.
+from ectbn, without knowing internal submodule paths.
 """
-from ctmc_network import (
+from ectbn import (
     Component,
     Network,
     simulate_gillespie,
@@ -40,8 +40,8 @@ def test_can_build_and_simulate_via_top_level_api():
 
 
 def test_estimation_and_validation_subpackages_importable():
-    from ctmc_network.estimation import estimate_Q_mle, estimate_theta_map
-    from ctmc_network.validation import proportional_hazards_test
+    from ectbn.learn.params import estimate_Q_mle, estimate_theta_map
+    from ectbn.validate import proportional_hazards_test
 
     assert callable(estimate_Q_mle)
     assert callable(estimate_theta_map)

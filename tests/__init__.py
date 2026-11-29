@@ -1,3 +1,3 @@
 """
-Pytest suite for the ctmc_network package.
+Pytest suite for the ectbn package.
 """

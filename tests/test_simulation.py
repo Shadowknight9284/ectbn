@@ -1,10 +1,10 @@
 """Tests for simulation correctness."""
 import pytest
 import numpy as np
-from ctmc_network.simulation.gillespie import simulate_gillespie
-from ctmc_network.core.validators import steady_state_availability_2state
-from ctmc_network.core.component import Component
-from ctmc_network.core.network import Network
+from ectbn.simulate.gillespie import simulate_gillespie
+from ectbn.model.validators import steady_state_availability_2state
+from ectbn.model.component import Component
+from ectbn.model.network import Network
 
 
 def test_single_component_availability(simple_2state_component):
@@ -12,7 +12,7 @@ def test_single_component_availability(simple_2state_component):
     Single isolated component: simulated availability should match
     analytical steady-state A = lambda_10 / (lambda_01 + lambda_10).
     """
-    from ctmc_network.core.network import Network
+    from ectbn.model.network import Network
     net = Network()
     net.add_component(simple_2state_component)
 
@@ -36,8 +36,8 @@ def test_monotonicity_theta_positive_increases_rate(two_component_network):
     Positive theta must increase failure rate of downstream component.
     Simulated failure frequency of T1 should be higher under dependency.
     """
-    from ctmc_network.core.network import Network
-    from ctmc_network.simulation.batch import run_batch
+    from ectbn.model.network import Network
+    from ectbn.simulate.batch import run_batch
 
     net_dep = two_component_network
     net_indep = Network.from_dict(net_dep.to_dict())
@@ -68,8 +68,8 @@ def test_5d_tensor_rate_updates():
     Verify that a transition in G1 dynamically updates target T1's rate matrix
     based on G1's prev/curr state and T1's state at the moment of transition.
     """
-    from ctmc_network.core.network import Network
-    from ctmc_network.core.component import Component
+    from ectbn.model.network import Network
+    from ectbn.model.component import Component
 
     # Define G1: fail rate = 0.1, repair rate = 1.0
     Q_g1 = np.array([[-0.1, 0.1], [1.0, -1.0]])
@@ -127,7 +127,7 @@ def _naive_simulate_gillespie(network, T_max, warmup=0.0, s0=None, seed=None, ma
     into the incremental cache would have to also be introduced here,
     independently, to go undetected.
     """
-    from ctmc_network.simulation.trajectory import Trajectory, Event
+    from ectbn.simulate.trajectory import Trajectory, Event
 
     if not (0.0 <= warmup < T_max):
         raise ValueError("warmup must satisfy 0 <= warmup < T_max")
@@ -274,3 +274,36 @@ def test_incremental_rate_cache_matches_naive_full_recompute(network_builder, se
         assert e_inc.to_state == e_naive.to_state
         assert e_inc.states == e_naive.states
 
+
+
+# --- max_events truncation is never silent -----------------------------------------
+
+def _two_state_network():
+    from ectbn.model.component import Component
+    from ectbn.model.network import Network
+    net = Network()
+    net.add_component(Component("A", np.array([[-1.0, 1.0], [1.0, -1.0]]), trigger_states={1}))
+    return net
+
+
+def test_truncated_simulation_warns_and_ends_at_last_event():
+    from ectbn.simulate.gillespie import SimulationTruncatedWarning
+    with pytest.warns(SimulationTruncatedWarning):
+        traj = simulate_gillespie(_two_state_network(), T_max=1000.0, seed=0, max_events=10)
+    assert len(traj.events) == 11  # initial record + 10 events
+    # Observation ends at the last simulated event, not at the requested T_max:
+    # no unobserved time is credited to the final state.
+    assert traj.T_max == traj.events[-1].time < 1000.0
+
+
+def test_truncation_before_warmup_ends_raises():
+    with pytest.raises(RuntimeError, match="before the warm-up period ended"):
+        simulate_gillespie(_two_state_network(), T_max=1000.0, warmup=500.0, seed=0, max_events=10)
+
+
+def test_untruncated_simulation_keeps_requested_T_max():
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        traj = simulate_gillespie(_two_state_network(), T_max=50.0, seed=0)
+    assert traj.T_max == 50.0

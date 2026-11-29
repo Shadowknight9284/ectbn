@@ -2,8 +2,7 @@
 
 **Coupled continuous-time Markov chains with event-triggered enriched state.**
 
-> **Status: research code. v0.1 is coming in December 2026.** The API will change before then.
-> In particular, the package currently imports as `ctmc_network`; it becomes `ectbn` in v0.1.
+> **Status: research code. v0.1 is coming in December 2026.** The API may change before then.
 
 `ectbn` models cascading failures in networks of interacting components. Each component is
 its own continuous-time Markov chain, and a directed edge multiplies a child's transition rate
@@ -48,12 +47,29 @@ parent's previous state recovers both: 2.52 and 0.27. (Simulated data: 60 replic
 
 ## Install
 
-Not on PyPI yet. From a clone of this repository:
+Not on PyPI yet. From a clone of this repository, with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-pip install -e ".[dev]"
-pytest tests/
+uv sync --all-extras     # package, the optional sweep suite, and dev tools
+uv run pytest tests/
 ```
+
+or with pip: `pip install -e ".[suite]"`.
+
+## Package layout
+
+| Module | Contents |
+|---|---|
+| `ectbn.model` | `Component`, `Network`, generator validation, the effective-rate formula |
+| `ectbn.states` | enriched-state context of an edge (previous parent state, child state at the parent's last change) |
+| `ectbn.simulate` | exact Gillespie simulation, `Trajectory`, parallel replications |
+| `ectbn.inference` | exact joint generator and stationary distribution for small networks |
+| `ectbn.learn.params` | estimation of baseline rates and couplings |
+| `ectbn.learn.structure` | structure learning (planned; empty) |
+| `ectbn.io` | CSV event logs to and from trajectories |
+| `ectbn.validate` | proportional-hazards and cascade-delay tests |
+| `ectbn.viz` | plots |
+| `ectbn.suite` | YAML-driven simulation sweeps: `python -m ectbn.suite run sweeps/demo.yaml --out out/` |
 
 ## Citation
 

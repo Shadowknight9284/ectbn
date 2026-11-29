@@ -2,10 +2,10 @@
 import numpy as np
 import pytest
 
-from ctmc_network.core.component import Component
-from ctmc_network.core.network import Network
-from ctmc_network.core.validators import steady_state_availability_2state
-from ctmc_network.simulation.gillespie import simulate_gillespie
+from ectbn.model.component import Component
+from ectbn.model.network import Network
+from ectbn.model.validators import steady_state_availability_2state
+from ectbn.simulate.gillespie import simulate_gillespie
 
 
 def _windowed_availability(trajectory, cid, t_start, t_end, working_states=None):
@@ -102,9 +102,7 @@ def test_non_homogeneous_availability_matches_each_regimes_steady_state():
     availability) for [0, 2000), Q2 (much lower availability) for
     [2000, T_max]. Averaged over many replications, the time-average
     availability within each regime's post-settling window must match
-    that regime's own closed-form analytical steady-state - direct
-    verification of paper Section 8.4's "Non-homogeneous GS-CTMC"
-    extension.
+    that regime's own closed-form analytical steady-state.
     """
     Q1 = np.array([[-0.05, 0.05], [1.0, -1.0]])   # high availability regime
     Q2 = np.array([[-0.5, 0.5], [1.0, -1.0]])      # low availability regime (10x failure rate)
