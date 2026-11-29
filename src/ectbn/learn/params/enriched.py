@@ -63,9 +63,17 @@ def compute_exposures_and_counts_by_prev_state(
     Before the parent's first transition its previous state is undefined;
     that time is kept under ``src_prev = None`` rather than dropped. Exclude
     the ``None`` stratum when comparing pathways.
+
+    With compact trajectories and the compiled backend installed, the
+    statistics are computed by ``ectbn-fast`` (counts identical, exposures
+    equal to rounding).
     """
     if (source_id, target_id) not in network.edges:
         raise ValueError(f"No edge ({source_id!r} -> {target_id!r}) in network.")
+    from ectbn import _fast
+
+    if _fast.use_compiled_stats(trajectories):
+        return _compiled_edge_stats(network, trajectories, source_id, target_id, _fast.MODE_PREV_STATE)
     src_comp = network.components[source_id]
 
     exposures: Dict[Tuple[int, Optional[int], int], float] = {}
@@ -182,9 +190,17 @@ def compute_exposures_and_counts_by_tgt_at_event(
     -----
     Before the parent's first transition, ``tgt_at_event`` is the child's
     initial state, so unlike ``src_prev`` it is never ``None``.
+
+    With compact trajectories and the compiled backend installed, the
+    statistics are computed by ``ectbn-fast`` (counts identical, exposures
+    equal to rounding).
     """
     if (source_id, target_id) not in network.edges:
         raise ValueError(f"No edge ({source_id!r} -> {target_id!r}) in network.")
+    from ectbn import _fast
+
+    if _fast.use_compiled_stats(trajectories):
+        return _compiled_edge_stats(network, trajectories, source_id, target_id, _fast.MODE_TGT_AT_EVENT)
     src_comp = network.components[source_id]
 
     exposures: Dict[Tuple[int, Optional[int], int], float] = {}
@@ -260,3 +276,13 @@ def estimate_theta_by_tgt_at_event(
         theta_hat, se = estimate_theta_single_parent(n_0, T_0, n_1, T_1, k, l)
         results[tgt_at_event] = (theta_hat, se)
     return results
+
+
+def _compiled_edge_stats(network, trajectories, source_id, target_id, mode):
+    from ectbn import _fast
+
+    exp_rows, count_rows = _fast.replay_stats(network, trajectories, mode, edge=(source_id, target_id))
+    stratum = (lambda v: None if v < 0 else v) if mode == _fast.MODE_PREV_STATE else (lambda v: v)
+    exposures = {(k, stratum(z), a): value for _, (k, z, a), value in exp_rows}
+    counts = {(k, l, stratum(z), a): value for _, (k, l, z, a), value in count_rows}
+    return exposures, counts

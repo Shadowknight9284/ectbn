@@ -44,6 +44,10 @@ Issues = "https://github.com/Shadowknight9284/ectbn/issues"
 suite = [
     "pyyaml>=6.0",
 ]
+# Compiled simulator and sufficient statistics (backend="cpp"); built from cpp/.
+fast = [
+    "ectbn-fast>=0.1.0.dev0,<0.2",
+]
 
 [dependency-groups]
 dev = [
@@ -54,6 +58,14 @@ dev = [
     # Cross-check against pyAgrum's CTBN learner (pyagrum needs Python >= 3.11).
     "pyagrum>=2.0; python_version >= '3.11'",
 ]
+
+[tool.uv.workspace]
+members = ["cpp"]
+
+[tool.uv.sources]
+# Not editable: a compiled extension has to be rebuilt anyway
+# (uv sync --reinstall-package ectbn-fast after changing cpp/).
+ectbn-fast = { workspace = true, editable = false }
 
 [tool.hatch.version]
 path = "src/ectbn/__init__.py"

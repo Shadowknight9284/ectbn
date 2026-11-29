@@ -25,7 +25,19 @@ def compute_exposures_and_counts(
         { component_id: { (k, parent_activation_tuple): float } }
     counts : dict
         { component_id: { (k, l, parent_activation_tuple): int } }
+
+    Notes
+    -----
+    If every trajectory is a :class:`~ectbn.simulate.trajectory.CompactTrajectory`
+    and the compiled backend (``ectbn-fast``) is installed, the statistics are
+    computed by it. Counts are identical; exposures agree to rounding (they
+    are summed in a different order).
     """
+    from ectbn import _fast
+
+    if _fast.use_compiled_stats(trajectories):
+        return _compiled_exposures_and_counts(network, trajectories)
+
     exposures = {}
     counts = {}
 
@@ -78,4 +90,18 @@ def compute_exposures_and_counts(
                     key = (k, l, a)
                     counts[fired_comp][key] = counts[fired_comp].get(key, 0) + 1
 
+    return exposures, counts
+
+
+def _compiled_exposures_and_counts(network: Network, trajectories) -> Tuple[Dict, Dict]:
+    from ectbn import _fast
+
+    ids = list(network.components)
+    exposures = {cid: {} for cid in ids}
+    counts = {cid: {} for cid in ids}
+    exp_rows, count_rows = _fast.replay_stats(network, trajectories, _fast.MODE_ACTIVATION)
+    for slot, key, value in exp_rows:
+        exposures[ids[slot]][(key[0], key[1:])] = value
+    for slot, key, value in count_rows:
+        counts[ids[slot]][(key[0], key[1], key[2:])] = value
     return exposures, counts

@@ -42,6 +42,21 @@ class SimulationTruncatedWarning(RuntimeWarning):
     """The simulation hit ``max_events`` before ``T_max``."""
 
 
+def _warn_truncated(t: float, T_max: float, warmup: float, max_events: int) -> None:
+    """Handle reaching ``max_events`` at time ``t``: raise inside the warm-up, else warn."""
+    if t <= warmup:
+        raise RuntimeError(
+            f"max_events={max_events} was reached at t={t:.6g}, before the "
+            f"warm-up period ended (warmup={warmup}). Increase max_events."
+        )
+    warnings.warn(
+        f"max_events={max_events} was reached at t={t:.6g} before "
+        f"T_max={T_max}; the trajectory ends at t={t:.6g}.",
+        SimulationTruncatedWarning,
+        stacklevel=3,
+    )
+
+
 def _log_adjusted_rate(log_base_rate: float, theta_sum: float) -> float:
     """log(Q_tilde_kl) = log(Q_kl) + theta_sum. Exact, no overflow."""
     return log_base_rate + theta_sum
@@ -120,6 +135,7 @@ def simulate_gillespie(
     s0: Optional[Dict[str, int]] = None,
     seed: Optional[int] = None,
     max_events: int = 10_000_000,
+    backend: str = "python",
 ) -> Trajectory:
     """
     Simulate one realization of the coupled CTMC network using the
@@ -157,6 +173,15 @@ def simulate_gillespie(
         ``Q_schedule`` boundaries). If it is reached before ``T_max``, the
         trajectory ends at the time reached, ``Trajectory.T_max`` is set to
         that time, and a :class:`SimulationTruncatedWarning` is issued.
+    backend : {"python", "cpp"}
+        ``"python"`` (default) runs this module's simulator. ``"cpp"`` runs
+        the compiled simulator from the optional ``ectbn-fast`` package
+        (``pip install "ectbn[fast]"``) and returns a
+        :class:`~ectbn.simulate.trajectory.CompactTrajectory`. Both sample the
+        same process, but from different random-number streams, so the same
+        ``seed`` gives different trajectories; each backend is reproducible on
+        its own. The compiled backend requires ``s0``, if given, to set every
+        component.
 
     Returns
     -------
@@ -167,7 +192,9 @@ def simulate_gillespie(
     Raises
     ------
     ValueError
-        If ``warmup`` is not in ``[0, T_max)``.
+        If ``warmup`` is not in ``[0, T_max)``, or ``backend`` is unknown.
+    ImportError
+        If ``backend="cpp"`` and ``ectbn-fast`` is not installed.
     RuntimeError
         If ``max_events`` is reached before the warm-up period ends.
 
@@ -188,6 +215,16 @@ def simulate_gillespie(
         raise ValueError(
             f"warmup must satisfy 0 <= warmup < T_max, got warmup={warmup}, T_max={T_max}"
         )
+
+    if backend == "cpp":
+        from ectbn import _fast
+
+        traj, truncated = _fast.simulate(network, T_max, warmup, s0, seed, max_events)
+        if truncated:
+            _warn_truncated(traj.T_max, T_max, warmup, max_events)
+        return traj
+    if backend != "python":
+        raise ValueError(f"backend must be 'python' or 'cpp', got {backend!r}")
 
     rng = np.random.default_rng(seed)
     network.reset_all()
@@ -338,17 +375,7 @@ def simulate_gillespie(
         # process was only observed up to the current time t, so end the
         # trajectory there rather than crediting unobserved time up to T_max
         # (which would bias exposures and rates downward).
-        if t <= warmup:
-            raise RuntimeError(
-                f"max_events={max_events} was reached at t={t:.6g}, before the "
-                f"warm-up period ended (warmup={warmup}). Increase max_events."
-            )
-        warnings.warn(
-            f"max_events={max_events} was reached at t={t:.6g} before "
-            f"T_max={T_max}; the trajectory ends at t={t:.6g}.",
-            SimulationTruncatedWarning,
-            stacklevel=2,
-        )
+        _warn_truncated(t, T_max, warmup, max_events)
         T_max = t
 
     return Trajectory(
