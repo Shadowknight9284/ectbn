@@ -26,7 +26,23 @@ from ectbn.suite.run import run_one
 
 
 def run_metrics(params: pd.DataFrame) -> dict:
-    """Run-level summary: accuracy on true edges, detection on nulls, identifiability."""
+    """
+    Summary metrics of one run from its parameter table.
+
+    Parameters
+    ----------
+    params : pandas.DataFrame
+        Parameter rows from :func:`ectbn.suite.run_one`.
+
+    Returns
+    -------
+    dict
+        Share identified, share where the MLE exists, share fitted by Firth,
+        median informative events; for identified true edges: bias, RMSE,
+        95% Wald coverage and power (``|z| > 1.96``); for identified null
+        candidates of each kind: false-positive rate and count. Empty if
+        ``params`` is empty.
+    """
     m: dict = {}
     if params.empty:
         return m
@@ -66,6 +82,29 @@ def _worker(args):
 
 
 def run_sweep(sweep, out_dir, workers: int = 4) -> dict:
+    """
+    Run a sweep in parallel, skipping runs that already finished.
+
+    Each finished run writes ``runs/<run_id>.json`` and
+    ``params/<run_id>.csv`` under ``out_dir``; a failed run writes its
+    traceback to ``errors/<run_id>.txt``. Combined tables are written at the
+    end (see :func:`aggregate`).
+
+    Parameters
+    ----------
+    sweep : str, pathlib.Path or dict
+        Sweep file or dictionary (see :func:`ectbn.suite.expand_sweep`).
+    out_dir : str or pathlib.Path
+        Output directory.
+    workers : int, optional
+        Number of worker processes.
+
+    Returns
+    -------
+    dict
+        ``total`` specs, number ``ran`` now, number of ``errors``, and
+        ``seconds`` elapsed.
+    """
     out = Path(out_dir)
     for sub in ("runs", "params"):
         (out / sub).mkdir(parents=True, exist_ok=True)
@@ -90,6 +129,21 @@ def run_sweep(sweep, out_dir, workers: int = 4) -> dict:
 
 
 def aggregate(out_dir) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    Combine per-run results into ``runs.csv`` and ``params.csv``.
+
+    Parameters
+    ----------
+    out_dir : str or pathlib.Path
+        Sweep output directory.
+
+    Returns
+    -------
+    runs : pandas.DataFrame
+        One row per finished run.
+    params : pandas.DataFrame
+        One row per estimated parameter.
+    """
     out = Path(out_dir)
     runs = pd.DataFrame([json.loads(p.read_text()) for p in sorted((out / "runs").glob("*.json"))])
     files = sorted((out / "params").glob("*.csv"))

@@ -53,16 +53,24 @@ def ks_test_cascade_delays(
     simulated_delays: np.ndarray,
 ) -> Dict:
     """
-    Two-sample KS test on cascade delay distributions.
+    Two-sample Kolmogorov-Smirnov test on cascade-delay distributions.
 
-    NOTE: A non-significant KS test is consistent with the same distribution,
-    NOT a confirmation that they are identical. Large samples will always
-    reject; small samples lack power. Report the KS statistic and p-value;
-    do not claim the test 'confirms' exponential or any distribution.
+    A non-significant result is consistent with equal distributions; it does
+    not show they are equal. Very large samples reject small differences, and
+    small samples have little power.
+
+    Parameters
+    ----------
+    observed_delays : numpy.ndarray
+        Cascade delays from observed data.
+    simulated_delays : numpy.ndarray
+        Cascade delays from simulation.
 
     Returns
     -------
-    dict with ks_statistic, p_value, interpretation
+    dict
+        ``ks_statistic``, ``p_value`` and an ``interpretation`` string. With
+        fewer than 5 delays in either sample both numbers are NaN.
     """
     if len(observed_delays) < 5 or len(simulated_delays) < 5:
         return {

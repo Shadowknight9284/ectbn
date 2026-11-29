@@ -71,30 +71,37 @@ def joint_path_log_likelihood(
     l: int = 1,
 ) -> float:
     """
-    Exact CTMC path log-likelihood of `trajectory` under `network`, with
-    each edge in `edges` having its scalar theta[k, l] weight set to the
-    corresponding value in `theta_values` (all other theta entries held
-    fixed at whatever `network.edges` currently contains).
+    Exact path log-likelihood of a trajectory with some couplings set.
 
-    Network.add_dependency always stores theta as a 5D tensor internally
-    (a 2D input is broadcast into one at construction time - see
-    Network.add_dependency's docstring), so "the scalar theta[k, l]
-    weight on an edge" means every broadcast position a 2D input would
-    have populated: `tensor[i, j, :, k, l]` for every source-transition
-    (i, j) with j in the source's trigger_states. _set_scalar_theta
-    reproduces that broadcast for a single (k, l) pair without
-    re-invoking add_dependency (which would reject the edge as a
-    duplicate on the second call).
+    Sets the scalar ``theta[k, l]`` weight of each edge in ``edges`` to the
+    matching entry of ``theta_values`` (every position a 2-D coupling would
+    fill: ``tensor[i, j, :, k, l]`` for each trigger state ``j``), leaves every
+    other parameter as stored in ``network``, and evaluates::
 
-    Mutates `network.edges[...]` in place for the given edges -
-    intended to be called repeatedly by an optimizer, not for one-off use
-    (see fit_joint_theta_mle).
+        sum over intervals of -(total rate) * duration
+          + sum over transitions of log(rate of the transition that fired)
+
+    using :meth:`ectbn.Network.get_effective_rate`, the same rates the
+    simulator uses.
+
+    Parameters
+    ----------
+    network : ectbn.Network
+        The network. **Modified in place**: the edges' weights are left at
+        ``theta_values``.
+    trajectory : ectbn.Trajectory
+        Observed trajectory over the whole network.
+    theta_values : sequence of float
+        One value per edge in ``edges``.
+    edges : list of (str, str)
+        Edges whose weight is set.
+    k, l : int, optional
+        Child transition whose weight is set (default 0 -> 1).
 
     Returns
     -------
     float
-        Log-likelihood, or -inf if any observed transition has zero
-        probability under the given parameters (e.g. Q[k,l] == 0).
+        Log-likelihood, or ``-inf`` if an observed transition has rate zero.
     """
     for (src, tgt), val in zip(edges, theta_values):
         _set_scalar_theta(network, src, tgt, k, l, val)

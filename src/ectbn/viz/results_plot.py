@@ -18,8 +18,24 @@ def plot_availability_comparison(
     figsize: tuple = (12, 6),
 ) -> None:
     """
-    Grouped bar chart comparing independent vs. dependent availability.
-    Error bars show 95% Monte Carlo confidence intervals for dependent model.
+    Bar chart of availability with and without dependencies.
+
+    Parameters
+    ----------
+    indep_avail : dict of str to float
+        Component availability of the independent model.
+    dep_avail : dict of str to float
+        Component availability of the dependent model.
+    dep_ci : dict of str to (float, float)
+        95% Monte Carlo intervals for ``dep_avail``.
+    indep_sys, dep_sys : float
+        System availability of each model.
+    dep_sys_ci : (float, float)
+        95% Monte Carlo interval for ``dep_sys``.
+    save_path : pathlib.Path, optional
+        Save the figure here and close it; otherwise show it.
+    figsize : tuple, optional
+        Figure size in inches.
     """
     comp_ids = list(indep_avail.keys()) + ['SYSTEM']
     x = np.arange(len(comp_ids))
@@ -73,7 +89,17 @@ def plot_cascade_distribution(
     figsize: tuple = (10, 6),
 ) -> None:
     """
-    Plot cascade size or delay distribution.
+    Histogram of cascade delays.
+
+    Parameters
+    ----------
+    cascades : list of dict
+        Cascades as returned by :meth:`ectbn.Trajectory.detect_cascades`
+        (each needs a ``"delay"`` key).
+    save_path : pathlib.Path, optional
+        Save the figure here and close it; otherwise show it.
+    figsize : tuple, optional
+        Figure size in inches.
     """
     fig, ax = plt.subplots(figsize=figsize)
     if not cascades:

@@ -254,9 +254,8 @@ def simulate_gillespie(
         # candidate event time, jump to it, refresh the affected
         # components' cached rates, and resample fresh at the top of the
         # loop under the new regime - by memorylessness this is exact
-        # (equivalent to rescaling the in-flight residual sojourn, see
-        # the paper's residual-life rescaling remark), and simpler than
-        # literally tracking a partially-consumed exponential draw.
+        # (equivalent to rescaling the in-flight residual sojourn time),
+        # and simpler than tracking a partially-consumed exponential draw.
         if next_boundary_idx < len(schedule_boundaries):
             t_boundary = schedule_boundaries[next_boundary_idx]
             if t_boundary <= min(t_candidate, T_max):

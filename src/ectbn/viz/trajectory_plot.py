@@ -16,10 +16,19 @@ def plot_trajectory(
     figsize: tuple = (14, 8),
 ) -> None:
     """
-    Plot all component states over time as step functions.
+    Plot each component's state over time as a step function.
 
-    State 0 (working) shown in blue, state 1 (failed) in red.
-    Cascade events highlighted with vertical dashed lines.
+    One panel per component, labelled for two-state (working/failed)
+    components.
+
+    Parameters
+    ----------
+    traj : ectbn.Trajectory
+        Trajectory to plot.
+    save_path : pathlib.Path, optional
+        Save the figure here and close it; otherwise show it.
+    figsize : tuple, optional
+        Figure size in inches.
     """
     df = traj.to_dataframe()
     comp_ids = traj.component_ids

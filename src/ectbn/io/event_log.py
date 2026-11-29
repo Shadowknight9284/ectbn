@@ -1,12 +1,14 @@
 """
-Loader and fitter utilities for real/observed reliability dataset logs.
+Event-log input and output.
 
-Bridges the flat, per-component CSV schema documented in
-load_reliability_events() into the Network/Trajectory objects the rest
-of the package (estimation.data_prep, estimation.theta_estimator,
-simulation.gillespie) already understands, so real event logs can be
-fed through the same estimation pipeline that simulated data uses,
-unmodified.
+Converts between a flat multi-component CSV event log and the
+:class:`ectbn.Trajectory` objects that :func:`ectbn.simulate_gillespie`
+produces, so real logs go through the same estimation code as simulated
+data.
+
+The log has one row per transition, with columns ``timestamp``,
+``component_id``, ``state_before``, ``state_after`` and ``duration_seconds``
+(time since that component's previous transition).
 """
 
 from typing import Dict, Iterable, List, Optional, Set, Tuple
@@ -18,13 +20,25 @@ from pathlib import Path
 
 def load_reliability_events(csv_path: str) -> pd.DataFrame:
     """
-    Load reliability event log from CSV.
-    Expected columns: [timestamp, component_id, state_before, state_after, duration_seconds]
+    Load an event log from CSV.
 
-    `timestamp` must be numeric and already in the time unit your Q/theta
-    parameters are calibrated in (e.g. days) - if your source data uses
-    datetimes, convert to a numeric axis (e.g. seconds or days since a
-    reference epoch) before passing the DataFrame to the functions below.
+    Parameters
+    ----------
+    csv_path : str
+        Path to a CSV file with columns ``timestamp``, ``component_id``,
+        ``state_before``, ``state_after`` and ``duration_seconds``.
+        ``timestamp`` must be numeric and in the time unit of your rate
+        parameters (e.g. days); convert datetimes before loading.
+
+    Returns
+    -------
+    pandas.DataFrame
+        The log, unmodified.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``csv_path`` does not exist.
     """
     path = Path(csv_path)
     if not path.exists():
@@ -35,17 +49,25 @@ def load_reliability_events(csv_path: str) -> pd.DataFrame:
 
 def trajectory_to_event_log(trajectory) -> pd.DataFrame:
     """
-    Convert a Trajectory (e.g. from simulate_gillespie) into the flat
-    event-log schema documented in load_reliability_events(). Inverse of
-    reconstruct_enriched_trajectory - lets simulated data round-trip
-    through the same ingestion path real logs use, and lets simulated
-    data be exported/shared in the documented CSV format.
+    Convert a trajectory into the flat event-log format.
 
-    `duration_seconds` is populated as the time since that *same*
-    component's previous transition (or since t=0 for its first) -
-    estimate_Q_from_events/estimate_Q_mle read this column directly
-    rather than deriving it from timestamps, so it must be a real,
-    correct per-component sojourn duration, not a placeholder.
+    Inverse of :func:`reconstruct_enriched_trajectory`: simulated data can be
+    exported in the same CSV format as real logs and read back.
+
+    Parameters
+    ----------
+    trajectory : ectbn.Trajectory
+        A trajectory, e.g. from :func:`ectbn.simulate_gillespie`.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per transition (the initial-state record at ``t = 0`` is
+        skipped), with columns ``timestamp``, ``component_id``,
+        ``state_before``, ``state_after`` and ``duration_seconds``. The
+        duration is the time since the same component's previous transition
+        (or since ``t = 0`` for its first), which is what
+        :func:`ectbn.learn.params.estimate_Q_mle` reads.
     """
     rows = []
     last_time_per_component = {cid: 0.0 for cid in trajectory.component_ids}
@@ -74,14 +96,32 @@ def estimate_Q_from_events(
     duration_col: str = "duration_seconds",
 ):
     """
-    Thin wrapper around estimation.q_estimator.estimate_Q_mle that slices
-    a flat multi-component event log down to one component's rows first.
-    No new estimation math - reuses the existing, tested MLE.
+    Estimate one component's generator matrix from a multi-component log.
+
+    Selects the rows of ``component_id`` and passes them to
+    :func:`ectbn.learn.params.estimate_Q_mle`.
+
+    Parameters
+    ----------
+    event_df : pandas.DataFrame
+        Multi-component event log.
+    component_id : str
+        Component to estimate.
+    n_states : int
+        Number of states of the component.
+    component_col, state_col, next_state_col, duration_col : str, optional
+        Column names in ``event_df``.
+
+    Returns
+    -------
+    tuple
+        The return value of :func:`ectbn.learn.params.estimate_Q_mle`:
+        ``(Q_hat, Q_se, info)``.
 
     Raises
     ------
     ValueError
-        If no rows for `component_id` exist in `event_df`.
+        If ``event_df`` has no rows for ``component_id``.
     """
     from ectbn.learn.params.q import estimate_Q_mle
 
@@ -105,37 +145,32 @@ def infer_network_topology(
     duration_col: str = "duration_seconds",
 ):
     """
-    Build a Network from a raw multi-component event log plus a
-    user-supplied dependency edge list.
+    Build a network from an event log and a known edge list.
 
-    Each component's baseline Q is estimated directly from its observed
-    transitions via estimate_Q_from_events (MLE). Dependency *topology*
-    (which components influence which) cannot be inferred from the data
-    here - `edges` must come from domain knowledge; this is the same
-    "learned graph structure" gap the paper lists as future work
-    (Section 8.4), not something this function attempts to solve.
-
-    Returned edges carry a placeholder theta=0 (no assumed coupling
-    effect) - fit the real theta afterward via
-    reconstruct_enriched_trajectory + estimation.data_prep +
-    estimation.theta_estimator, the same pipeline used for simulated data.
+    Each component's generator is estimated from its own transitions by
+    maximum likelihood (:func:`estimate_Q_from_events`). The dependency edges
+    are **not** learned: they must be supplied from domain knowledge. Each
+    edge is created with coupling ``theta = 0``; fit the couplings afterwards
+    from the trajectory returned by :func:`reconstruct_enriched_trajectory`.
 
     Parameters
     ----------
+    event_df : pandas.DataFrame
+        Multi-component event log.
+    edges : iterable of (str, str)
+        Dependency edges ``(source_id, target_id)``.
     n_states : int, optional
-        If given, used as the state-space size for every component.
-        Otherwise inferred per-component as
-        max(state_before, state_after) + 1 observed in that component's
-        rows.
-    trigger_states : dict {str: set of int}, optional
-        Per-component trigger states. Defaults to {n_states - 1}
-        (the highest-indexed state) for each component if not given.
+        Number of states for every component. By default inferred per
+        component as ``max(state_before, state_after) + 1`` over its rows.
+    trigger_states : dict of str to set of int, optional
+        Trigger states per component. Defaults to the highest-numbered state.
+    component_col, state_col, next_state_col, duration_col : str, optional
+        Column names in ``event_df``.
 
     Returns
     -------
-    Network
-        Ready for reconstruct_enriched_trajectory() and simulate_gillespie()
-        once theta has been fit.
+    ectbn.Network
+        Network with estimated generators and zero couplings.
     """
     from ectbn.model.component import Component
     from ectbn.model.network import Network
@@ -172,57 +207,49 @@ def reconstruct_enriched_trajectory(
     T_max: Optional[float] = None,
 ):
     """
-    Merge a flat, multi-component event log into a single time-ordered
-    Trajectory - the same object simulate_gillespie() produces - so the
-    existing estimation pipeline (data_prep.compute_exposures_and_counts,
-    theta_estimator, and anything built on Network.get_effective_rate)
-    runs unmodified on real data.
+    Turn a multi-component event log into a trajectory.
+
+    Produces the same object as :func:`ectbn.simulate_gillespie`, including the
+    enriched bookkeeping (each component's previous state and each child's
+    state at its parents' last transitions), so every estimator in
+    :mod:`ectbn.learn.params` runs on it unchanged.
 
     Parameters
     ----------
+    event_df : pandas.DataFrame
+        Multi-component event log. Rows for components not in ``network`` are
+        ignored.
+    network : ectbn.Network
+        Network whose components and edges define the bookkeeping.
+    timestamp_col, component_col, state_col, next_state_col : str, optional
+        Column names in ``event_df``.
     T_max : float, optional
-        The true end of the observation window. Defaults to the last
-        observed event's timestamp, which understates true exposure
-        whenever observation continued past the last recorded transition
-        (the normal case for real logs) - pass the actual window end
-        (e.g. "when the log was pulled") if you know it, so the final
-        state's exposure duration is counted correctly.
+        End of the observation window. Defaults to the time of the last event,
+        which understates the exposure in the final states whenever
+        observation continued past the last transition (the usual case for
+        real logs); pass the real window end when you know it.
 
-    Reconstructs the full enriched bookkeeping (previous_states,
-    states_at_last_parent_transition) the same way simulate_gillespie
-    does it live, not just the plain joint state - so the result is
-    usable by both the current theta estimators (which only need
-    `states`/`component`/`from_state`/`to_state`) and anything using the
-    5D-tensor enriched semantics directly (e.g. a future joint
-    path-likelihood estimator over Network.get_effective_rate).
-
-    Assumptions
-    -----------
-    - Every component in `network` must have at least one row in
-      `event_df`. Each component's *first* observed `state_col` value is
-      treated as its state at t=0 (the start of the observation window) -
-      if your log doesn't actually start there, this will misrepresent
-      the initial state.
-    - `timestamp_col` values are treated as elapsed time since t=0
-      (the same convention Trajectory.events already uses) - they are
-      used as-is, not shifted or re-anchored to the first observed row.
-      If your first transition happens at timestamp=10.1, the
-      reconstructed Trajectory correctly has 10.1 time units of exposure
-      in the initial state before that transition; it does not treat
-      10.1 as a new time origin.
-    - `timestamp_col` must be numeric and monotonically sortable; this
-      function does not parse datetimes.
-    - The log must be internally consistent: a row's `state_col` must
-      match the previously recorded state for that component (checked,
-      raises ValueError on mismatch rather than silently producing wrong
-      exposure/count statistics downstream).
+    Returns
+    -------
+    ectbn.Trajectory
+        Time-ordered trajectory starting with an initial-state record at
+        ``t = 0``.
 
     Raises
     ------
     ValueError
-        If `event_df` is empty, a network component has no matching rows,
-        or the log is internally inconsistent (a row's `state_before`
-        doesn't match the component's previously tracked state).
+        If ``event_df`` is empty, a network component has no rows, a row's
+        ``state_before`` does not match the component's tracked state, or
+        ``T_max`` is earlier than the last event.
+
+    Notes
+    -----
+    * Each component's first observed ``state_before`` is taken as its state
+      at ``t = 0``.
+    * Timestamps are elapsed time since ``t = 0`` and are used as-is, never
+      shifted to the first row: a first transition at ``t = 10.1`` means 10.1
+      time units of exposure in the initial state.
+    * Timestamps must be numeric; datetimes are not parsed.
     """
     from ectbn.simulate.trajectory import Trajectory, Event
 

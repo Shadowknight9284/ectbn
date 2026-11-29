@@ -100,26 +100,34 @@ def estimate_Q_bayesian(
     **kwargs,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """
-    Bayesian posterior mean estimate of Q using Gamma conjugate prior.
+    Posterior-mean estimate of a generator matrix under Gamma priors.
 
-    Model: n_{kl} | lambda_{kl}, T_k ~ Poisson(lambda_{kl} * T_k)
-    Prior: lambda_{kl} ~ Gamma(alpha, beta)   [shape, rate parameterization]
-    Posterior: lambda_{kl} | data ~ Gamma(alpha + n_{kl}, beta + T_k)
-    Posterior mean: (alpha + n_{kl}) / (beta + T_k)
+    Each off-diagonal rate gets an independent conjugate prior::
+
+        n_kl | lambda_kl ~ Poisson(lambda_kl * T_k)
+        lambda_kl        ~ Gamma(alpha, beta)        (shape, rate)
+        lambda_kl | data ~ Gamma(alpha + n_kl, beta + T_k)
 
     Parameters
     ----------
-    prior_alpha : float
-        Gamma prior shape. Default 1.0 (weakly informative).
-    prior_beta : float
+    event_df : pandas.DataFrame
+        One component's event log (see :func:`estimate_Q_mle`).
+    n_states : int
+        Number of states.
+    prior_alpha : float, optional
+        Gamma prior shape. Default 1.0.
+    prior_beta : float, optional
         Gamma prior rate. Default 1.0.
+    **kwargs
+        Column-name arguments passed to :func:`estimate_Q_mle`.
 
     Returns
     -------
-    Q_post_mean : np.ndarray
-        Posterior mean generator matrix.
-    Q_post_std : np.ndarray
-        Posterior standard deviation (off-diagonal only).
+    Q_post_mean : numpy.ndarray
+        Posterior-mean generator; the diagonal makes rows sum to zero.
+    Q_post_std : numpy.ndarray
+        Posterior standard deviations of the off-diagonal rates (zero on the
+        diagonal).
     """
     _, _, stats = estimate_Q_mle(event_df, n_states, **kwargs)
     Q_post = np.zeros((n_states, n_states))

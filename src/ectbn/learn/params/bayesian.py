@@ -1,26 +1,18 @@
 """
-Bayesian MAP estimate of theta via Laplace approximation.
+Bayesian estimation of a single-parent coupling theta.
 
-CORRECT FORMULA (after peer review correction):
+Laplace (MAP) approximation, for a ``Normal(mu0, sigma0**2)`` prior::
 
-    theta_MAP = (sigma0^{-2} * mu0 + n1 * theta_MLE) / (sigma0^{-2} + n1)
+    theta_MAP = (mu0 / sigma0**2 + n_1 * theta_MLE) / (1 / sigma0**2 + n_1)
+    Var(theta) ~ 1 / (1 / sigma0**2 + n_1)
 
-where:
-    n1 = number of transitions k→l during affected windows
-    sigma0, mu0 = prior standard deviation and mean
+The observed Fisher information is ``I_theta = n_1`` (not ``n_1**2 / T_1``):
+with ``l(theta) = n_1 * theta - T_1 * lambda_0 * exp(theta) + const``, the
+second derivative at the MLE is ``-T_1 * lambda_0 * exp(theta_MLE) = -n_1``.
 
-The observed Fisher information is I_{theta} = n1 (NOT n1^2/T1).
-
-Derivation:
-    log-likelihood: ell(theta) = n1*theta - T1*lambda0*exp(theta) + const
-    d^2 ell / d theta^2 = -T1*lambda0*exp(theta)|_{theta_MLE} = -n1
-    => I_{theta} = n1
-
-Posterior variance:
-    Var(theta_MAP) approx 1 / (sigma0^{-2} + n1)
-
-Validity: Laplace approximation reliable for n1 >= 10.
-For n1 < 10, use MCMC (Metropolis-Hastings with Gaussian proposals).
+The approximation is unreliable for small ``n_1`` (below about 10); use
+:func:`estimate_theta_mcmc` there. :func:`estimate_theta_hierarchical_mcmc`
+pools couplings across several instances of the same component type.
 """
 
 import numpy as np
@@ -119,24 +111,42 @@ def estimate_theta_mcmc(
     seed: Optional[int] = None,
 ) -> Tuple[np.ndarray, float, float]:
     """
-    MCMC (Metropolis-Hastings) posterior samples for theta.
+    Posterior samples of a single-parent coupling by Metropolis-Hastings.
 
-    Recommended when n_1 < 10 (Laplace approximation unreliable).
+    Recommended when ``n_1 < 10``, where the Laplace approximation of
+    :func:`estimate_theta_map` is unreliable. The baseline rate is fixed at its
+    plug-in estimate ``lambda_0 = n_0 / T_0`` (not sampled); only ``theta`` is
+    sampled, from::
 
-    Model:
-        lambda_0 ~ Gamma(n_0, T_0)  [posterior after flat prior]
-        lambda_1 = lambda_0 * exp(theta)
-        theta ~ Normal(prior_mean, prior_std^2)  [prior]
-        n_1 | lambda_1, T_1 ~ Poisson(lambda_1 * T_1)  [likelihood]
+        n_1 | theta ~ Poisson(lambda_0 * exp(theta) * T_1)
+        theta       ~ Normal(prior_mean, prior_std**2)
 
-    Uses log(lambda_0) and theta as parameters; Gaussian random walk proposals.
+    with a Gaussian random-walk proposal (standard deviation 0.5), started at
+    the MLE when it exists.
+
+    Parameters
+    ----------
+    n_0, T_0 : int, float
+        Count and exposure while the parent is inactive.
+    n_1, T_1 : int, float
+        Count and exposure while the parent is active.
+    prior_mean, prior_std : float, optional
+        Normal prior on ``theta``.
+    n_samples : int, optional
+        Number of retained samples.
+    n_warmup : int, optional
+        Number of initial samples discarded.
+    seed : int, optional
+        Random seed.
 
     Returns
     -------
-    samples : np.ndarray, shape (n_samples,)
-        Posterior samples of theta.
+    samples : numpy.ndarray, shape (n_samples,)
+        Posterior samples of ``theta``.
     post_mean : float
+        Mean of the samples.
     post_std : float
+        Standard deviation of the samples.
     """
     rng = np.random.default_rng(seed)
 
@@ -186,52 +196,53 @@ def estimate_theta_hierarchical_mcmc(
     seed: Optional[int] = None,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    Hierarchical (fleet-level) MCMC for theta across multiple instances
-    of a "same type" component - addresses paper Section 8.3's
-    limitation 5 (parameter homogeneity across instances). Rather than
-    assuming every instance shares identical theta, or fitting each
-    instance in complete isolation (as estimate_theta_map/
-    estimate_theta_mcmc do, one instance at a time), instances are
-    partially pooled through a shared population distribution
-    theta_m ~ Normal(mu_pop, tau_pop^2), estimated jointly with the
-    per-instance thetas. Instances with sparse data get pulled toward
-    the fleet's estimated population mean (which is informed by every
-    instance's data); instances with ample data are barely pulled from
-    their own MLE. This differs from estimate_theta_map's shrinkage,
-    which pulls toward a fixed, arbitrary prior_mean regardless of what
-    the rest of the fleet's data actually looks like.
+    Hierarchical (partially pooled) coupling across several instances.
 
-    Fit via Metropolis-within-Gibbs, extending the single-instance
-    Metropolis-Hastings pattern in estimate_theta_mcmc: each instance's
-    theta_m is updated via a Metropolis step (the Poisson likelihood
-    isn't conjugate to a Normal prior), while the population
-    hyperparameters (mu_pop, tau_pop^2) are updated via exact Gibbs
-    steps - standard conjugate Normal / Inverse-Gamma updates for a
-    normal population model, given the current {theta_m}.
+    For a fleet of instances of the same component type, each instance has its
+    own coupling, drawn from a shared population::
+
+        theta_m ~ Normal(mu_pop, tau_pop**2)
+        mu_pop  ~ Normal(mu0, sigma0**2)
+        tau_pop**2 ~ InverseGamma(a0, b0)
+
+    Instances with little data are pulled toward the population mean, which is
+    itself estimated from all instances; instances with plenty of data stay
+    close to their own estimate. Sampling is Metropolis-within-Gibbs: a
+    Metropolis step for each ``theta_m`` (the Poisson likelihood is not
+    conjugate) and exact conjugate Gibbs steps for ``mu_pop`` and
+    ``tau_pop**2``.
 
     Parameters
     ----------
     instance_data : list of (n_0, T_0, n_1, T_1)
-        One tuple per fleet instance - the same sufficient statistics
-        estimate_theta_single_parent/estimate_theta_mcmc use. Each
-        instance's lambda_0 is fixed at its plug-in estimate n_0/T_0
-        (same convention as estimate_theta_mcmc), not jointly sampled.
-    mu0, sigma0 : float
-        Hyperprior on the population mean: mu_pop ~ Normal(mu0, sigma0^2).
-    a0, b0 : float
-        Hyperprior on the population variance:
-        tau_pop^2 ~ InverseGamma(a0, b0).
-    proposal_std : float
-        Random-walk proposal std for each instance's Metropolis step.
+        Sufficient statistics for each instance. Each instance's baseline rate
+        is fixed at ``n_0 / T_0``.
+    mu0, sigma0 : float, optional
+        Normal hyperprior on the population mean.
+    a0, b0 : float, optional
+        Inverse-Gamma hyperprior (shape, scale) on the population variance.
+    n_samples : int, optional
+        Number of retained samples.
+    n_warmup : int, optional
+        Number of initial samples discarded.
+    proposal_std : float, optional
+        Random-walk proposal standard deviation for each ``theta_m``.
+    seed : int, optional
+        Random seed.
 
     Returns
     -------
-    theta_samples : np.ndarray, shape (n_samples, n_instances)
-        Posterior samples of each instance's theta.
-    mu_pop_samples : np.ndarray, shape (n_samples,)
+    theta_samples : numpy.ndarray, shape (n_samples, n_instances)
+        Posterior samples of each instance's coupling.
+    mu_pop_samples : numpy.ndarray, shape (n_samples,)
         Posterior samples of the population mean.
-    tau_pop_samples : np.ndarray, shape (n_samples,)
+    tau_pop_samples : numpy.ndarray, shape (n_samples,)
         Posterior samples of the population standard deviation.
+
+    Raises
+    ------
+    ValueError
+        If ``instance_data`` is empty or an instance has ``T_0 <= 0``.
     """
     rng = np.random.default_rng(seed)
     n_instances = len(instance_data)

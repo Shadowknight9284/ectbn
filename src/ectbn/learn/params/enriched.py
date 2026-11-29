@@ -1,40 +1,23 @@
 """
-Enriched (previous-state-stratified) coupling estimation.
+Coupling estimation stratified by the enriched state.
 
-Every other estimator in this package (theta_estimator.py's
-single-/multi-parent MLE, joint_path_mle.py's numerical fit) conditions
-the parent's activation `a` on its *current* state only:
-`a = 1 if states[p] in trigger_states else 0` (see
-data_prep.compute_exposures_and_counts). That is exactly the
-representational restriction of a standard continuous-time Bayesian
-network conditional intensity matrix (CIM) - see paper Section on
-Continuous-Time Bayesian Networks. It is a real restriction: the
-Network/get_effective_rate model this package simulates from supports a
-strictly richer 5D coupling tensor, indexed additionally by the parent's
-*previous* state and the target's state at the parent's last transition
-(core/network.py:get_effective_rate). Nothing in estimation/ before this
-module fit that richer tensor from data - every estimator here silently
-matched only the current-state-only special case.
+The other estimators in :mod:`ectbn.learn.params` treat a parent as active
+when its *current* state is a trigger state, the same restriction as a
+CTBN conditional intensity matrix. The model also lets a coupling depend on
+two more quantities, and this module estimates along each of them by
+splitting the data into strata and fitting the closed-form single-parent
+estimator within each stratum:
 
-This module fits theta as a function of each of the two additional
-enrichment axes in turn, by stratifying exposures/counts and running the
-existing closed-form single-parent MLE independently within each
-stratum:
+* the parent's **previous** state (``src_prev``):
+  :func:`compute_exposures_and_counts_by_prev_state` and
+  :func:`estimate_theta_by_previous_state`;
+* the child's own state when the parent **last changed**
+  (``tgt_at_event``): :func:`compute_exposures_and_counts_by_tgt_at_event`
+  and :func:`estimate_theta_by_tgt_at_event`.
 
-- `compute_exposures_and_counts_by_prev_state` / `estimate_theta_by_previous_state`
-  stratify on the SOURCE's previous state (src_prev).
-- `compute_exposures_and_counts_by_tgt_at_event` / `estimate_theta_by_tgt_at_event`
-  stratify on the TARGET's own state at the moment the source last
-  transitioned (tgt_at_event, i.e. `s_{j|i}^{at_event}` in the paper).
-
-This is what lets the paper's representational novelty claim ("not
-expressible as a standard CIM") be demonstrated empirically rather than
-argued only in the abstract: see
-simulation_studies/run_study_ctbn_ablation.py (src_prev axis) and
-simulation_studies/run_study_ctbn_ablation_axis2.py (tgt_at_event axis),
-which each compare this module's per-stratum fits against the collapsed
-(CTBN-equivalent) estimate from estimate_theta_single_parent on the same
-data.
+When the true coupling differs between strata, a current-state-only fit
+returns a single pooled value that matches neither; see
+``scripts/reproduce_figure.py`` for an example.
 """
 
 from typing import Dict, List, Optional, Tuple
@@ -51,40 +34,35 @@ def compute_exposures_and_counts_by_prev_state(
     target_id: str,
 ) -> Tuple[Dict[Tuple[int, Optional[int], int], float], Dict[Tuple[int, int, Optional[int], int], int]]:
     """
-    Single-edge exposures/counts, stratified by the source's previous
-    physical state at each interval, in addition to the usual
-    current-state activation indicator.
+    Exposures and counts for one edge, split by the parent's previous state.
 
-    Unlike data_prep.compute_exposures_and_counts (which is multi-parent
-    and returns per-component dicts keyed only by (k, activation_tuple)),
-    this is deliberately restricted to one (source_id, target_id) edge so
-    the stratifying axis (source's previous state) is unambiguous.
+    Restricted to a single ``(source_id, target_id)`` edge so the stratifying
+    variable is unambiguous; for multi-parent current-state statistics use
+    :func:`ectbn.learn.params.compute_exposures_and_counts`.
 
     Parameters
     ----------
-    network : Network
-    trajectories : list of Trajectory
+    network : ectbn.Network
+        The network; the edge must exist in ``network.edges``.
+    trajectories : list of ectbn.Trajectory
+        Observed or simulated trajectories.
     source_id, target_id : str
-        The single edge to stratify. Must already exist in network.edges.
+        The edge to stratify.
 
     Returns
     -------
-    exposures : dict { (k, src_prev, a): float }
-        Total time target spent in state k, while source's previous
-        state was src_prev and source's current-state activation
-        indicator was a (1 if source's current state is in its
-        trigger_states, else 0).
-    counts : dict { (k, l, src_prev, a): int }
-        Observed k -> l transition counts under the same stratification.
+    exposures : dict of (int, int or None, int) to float
+        ``(k, src_prev, a) -> time`` the child spent in state ``k`` while the
+        parent's previous state was ``src_prev`` and its current-state
+        activation was ``a`` (1 if in a trigger state).
+    counts : dict of (int, int, int or None, int) to int
+        ``(k, l, src_prev, a) -> number`` of child transitions ``k -> l``.
 
     Notes
     -----
-    Intervals before the source's first recorded transition have
-    src_prev = None (no previous state is defined yet) and are pooled
-    under that key rather than discarded, so exposure is not silently
-    lost - but None strata are not meaningful for comparing "which prior
-    state led here" and should usually be excluded by the caller when
-    fitting (see estimate_theta_by_previous_state).
+    Before the parent's first transition its previous state is undefined;
+    that time is kept under ``src_prev = None`` rather than dropped. Exclude
+    the ``None`` stratum when comparing pathways.
     """
     if (source_id, target_id) not in network.edges:
         raise ValueError(f"No edge ({source_id!r} -> {target_id!r}) in network.")
@@ -135,26 +113,28 @@ def estimate_theta_by_previous_state(
     src_prev_values: List[int],
 ) -> Dict[int, Tuple[float, float]]:
     """
-    Fit a separate closed-form single-parent theta for each value of the
-    source's previous state, using only that stratum's data.
+    Closed-form single-parent coupling within each previous-state stratum.
 
     Parameters
     ----------
     exposures, counts : dict
-        Output of compute_exposures_and_counts_by_prev_state.
+        Output of :func:`compute_exposures_and_counts_by_prev_state`.
     k, l : int
-        Target transition to fit (e.g. 0 -> 1, working -> failed).
+        Child transition to fit (e.g. 0 -> 1, working -> failed).
     src_prev_values : list of int
-        Which previous-state strata to fit (e.g. [0, 1]). A stratum with
-        zero exposure or complete separation raises ValueError from
-        estimate_theta_single_parent, same as the collapsed estimator -
-        propagated to the caller rather than silently skipped, since a
-        missing stratum is exactly the kind of identifiability failure
-        Proposition 4 already requires callers to handle explicitly.
+        Previous-state strata to fit, e.g. ``[0, 1]``.
 
     Returns
     -------
-    dict { src_prev_value: (theta_hat, se) }
+    dict of int to (float, float)
+        ``src_prev -> (theta_hat, se)``.
+
+    Raises
+    ------
+    ValueError
+        From :func:`ectbn.learn.params.estimate_theta_single_parent`, if a
+        requested stratum has no exposure or no events in either regime. It is
+        raised rather than skipped so a missing stratum is never silent.
     """
     results: Dict[int, Tuple[float, float]] = {}
     for src_prev in src_prev_values:
@@ -174,36 +154,34 @@ def compute_exposures_and_counts_by_tgt_at_event(
     target_id: str,
 ) -> Tuple[Dict[Tuple[int, Optional[int], int], float], Dict[Tuple[int, int, Optional[int], int], int]]:
     """
-    Single-edge exposures/counts, stratified by the TARGET's own state at
-    the moment of the SOURCE's most recent transition (the
-    `states_at_last_parent_transition` enrichment axis - `s_{j|i}^{at_event}`
-    in the paper), in addition to the usual current-state activation
-    indicator. The counterpart to compute_exposures_and_counts_by_prev_state,
-    which stratifies on the source's previous state instead.
+    Exposures and counts for one edge, split by the child's state at the
+    parent's last transition.
+
+    The counterpart of :func:`compute_exposures_and_counts_by_prev_state`,
+    along the other enrichment axis.
 
     Parameters
     ----------
-    network : Network
-    trajectories : list of Trajectory
+    network : ectbn.Network
+        The network; the edge must exist in ``network.edges``.
+    trajectories : list of ectbn.Trajectory
+        Observed or simulated trajectories.
     source_id, target_id : str
-        The single edge to stratify. Must already exist in network.edges.
+        The edge to stratify.
 
     Returns
     -------
-    exposures : dict { (k, tgt_at_event, a): float }
-        Total time target spent in state k, while its own state at the
-        source's last transition was tgt_at_event and the source's
-        current-state activation indicator was a.
-    counts : dict { (k, l, tgt_at_event, a): int }
-        Observed k -> l transition counts under the same stratification.
+    exposures : dict of (int, int, int) to float
+        ``(k, tgt_at_event, a) -> time`` the child spent in state ``k`` while
+        its state at the parent's last transition was ``tgt_at_event`` and the
+        parent's current-state activation was ``a`` (1 if in a trigger state).
+    counts : dict of (int, int, int, int) to int
+        ``(k, l, tgt_at_event, a) -> number`` of child transitions ``k -> l``.
 
     Notes
     -----
-    `tgt_at_event` defaults to the target's initial state until the
-    source's first transition (see Network.get_effective_rate /
-    Component.state_at_last_parent_transition); it is never None here,
-    unlike src_prev in compute_exposures_and_counts_by_prev_state, since
-    the target always has *some* state at t=0.
+    Before the parent's first transition, ``tgt_at_event`` is the child's
+    initial state, so unlike ``src_prev`` it is never ``None``.
     """
     if (source_id, target_id) not in network.edges:
         raise ValueError(f"No edge ({source_id!r} -> {target_id!r}) in network.")

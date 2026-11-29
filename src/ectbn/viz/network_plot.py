@@ -20,10 +20,26 @@ def plot_network(
     figsize: tuple = (10, 7),
 ) -> None:
     """
-    Draw the directed dependency graph.
+    Draw the dependency graph.
 
-    Nodes: component IDs with steady-state availability shown.
-    Edges: labeled with theta[0,1] (failure→failure log-rate modifier).
+    Nodes are labelled with component IDs; each edge is labelled with its
+    coupling for the child's 0 -> 1 transition, read at the parent's first
+    trigger state (exact for couplings given as 2-D matrices; one
+    representative slice of a general 5-D tensor).
+
+    Parameters
+    ----------
+    network : ectbn.Network
+        The network to draw.
+    save_path : pathlib.Path, optional
+        Save the figure here and close it; otherwise show it.
+    figsize : tuple, optional
+        Figure size in inches.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
     """
     G = nx.DiGraph()
     for cid in network.components:

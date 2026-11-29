@@ -1,12 +1,12 @@
 """
-Complete separation detection for Poisson regression.
+Separation and existence checks for coupling estimation.
 
-Complete separation occurs when n_{kl}(a) = 0 for some configuration
-where T_k(a) > 0 and at least one parent i has a_i = 1.
-In this case the MLE for theta_i diverges to -infinity.
-
-This is the NORMAL case in sparse reliability data and MUST be checked
-before calling the standard MLE.
+When a parent configuration has positive exposure but no events, the plain
+maximum-likelihood estimate can diverge to minus infinity. Whether it does
+depends on the whole design, not on one empty cell:
+:func:`check_poisson_mle_existence` decides it exactly with a linear
+program. :func:`check_separation_multi` is an older, more conservative
+heuristic kept for compatibility.
 """
 
 import numpy as np
@@ -141,37 +141,41 @@ def check_poisson_mle_existence(
     tol: float = 1e-9,
 ) -> bool:
     """
-    Exact check of whether the Poisson log-linear MLE has a finite solution.
+    Exact test of whether a Poisson log-linear MLE is finite.
 
-    For the likelihood sum_i [y_i * x_i'b - exp(x_i'b + offset_i)], a finite
-    maximizer exists (when X has full column rank) if and only if there is no
-    "recession direction" v with
-        x_i'v = 0  for every row with y_i > 0, and
-        x_i'v <= 0 for every row with y_i = 0, with at least one strict inequality.
-    Along such a v the likelihood keeps increasing, so the estimate diverges.
-    (Offsets do not affect existence.) This is the criterion used by
-    Correia, Guimaraes and Zylkin, "Verifying the existence of maximum
-    likelihood estimates for generalized linear models".
+    For the likelihood ``sum_i [y_i x_i'b - exp(x_i'b + offset_i)]`` with a
+    full-column-rank design, a finite maximizer exists if and only if there is
+    no direction ``v`` with ``x_i'v = 0`` for every row with ``y_i > 0`` and
+    ``x_i'v <= 0`` for every row with ``y_i = 0``, at least one strictly. Along
+    such a direction the likelihood keeps increasing. Offsets do not affect
+    existence. This is the criterion of Correia, Guimaraes and Zylkin,
+    "Verifying the existence of maximum likelihood estimates for generalized
+    linear models".
 
-    It is decided by a linear program: maximize sum_{i: y_i=0} (-x_i'v)
-    subject to x_i'v = 0 (y_i > 0) and -1 <= x_i'v <= 0 (y_i = 0).
-    A positive optimum means a recession direction exists.
-
-    Unlike check_separation_multi's heuristic, a single zero-count
-    configuration does NOT imply non-existence: it does only if the other
-    configurations leave a direction that can push that cell's rate to zero.
+    It is decided by a linear program: maximize ``sum_{y_i = 0} (-x_i'v)``
+    subject to ``x_i'v = 0`` for ``y_i > 0`` and ``-1 <= x_i'v <= 0`` for
+    ``y_i = 0``; a positive optimum means the MLE does not exist. A single
+    zero-count row therefore does not imply non-existence.
 
     Parameters
     ----------
-    X : np.ndarray, shape (n_configs, p)
-        Design matrix (including the intercept column, if any).
-    y : np.ndarray, shape (n_configs,)
+    X : numpy.ndarray, shape (n_configs, p)
+        Design matrix, including the intercept column if any. Assumed to have
+        full column rank; check rank separately.
+    y : numpy.ndarray, shape (n_configs,)
         Counts.
+    tol : float, optional
+        Optimum values at or below ``tol`` count as zero.
 
     Returns
     -------
     bool
-        True if the MLE exists (is finite), False if it diverges.
+        ``True`` if the MLE exists (is finite), ``False`` if it diverges.
+
+    Raises
+    ------
+    RuntimeError
+        If the linear program fails to solve.
     """
     from scipy.optimize import linprog
 

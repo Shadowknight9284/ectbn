@@ -30,9 +30,29 @@ from ectbn.simulate.gillespie import simulate_gillespie
 
 def candidate_stats(net, traj, candidates):
     """
-    exposures[c][(k, code)] and counts[c][(k, code)] where code is the bitmask of
-    active candidates (candidate i active = its state is in its trigger set),
-    for every component c and every non-top state k (step k -> k+1 counted).
+    Exposures and counts for every child over its candidate parents.
+
+    The activation configuration is a bitmask over the child's candidates (bit
+    ``i`` set when candidate ``i`` is in a trigger state). Only degradation
+    steps ``k -> k+1`` are counted, and only non-top states accrue exposure.
+
+    Parameters
+    ----------
+    net : ectbn.Network
+        The network.
+    traj : ectbn.Trajectory
+        Simulated trajectory.
+    candidates : dict of str to list of str
+        Candidate parents (true and null) of each component.
+
+    Returns
+    -------
+    exposures : dict of str to dict of (int, int) to float
+        ``exposures[c][(k, code)]``: time child ``c`` spent in state ``k`` under
+        configuration ``code``.
+    counts : dict of str to dict of (int, int) to float
+        ``counts[c][(k, code)]``: number of ``k -> k+1`` steps of ``c`` under
+        that configuration.
     """
     ids = list(net.components)
     trig = {c: net.components[c].trigger_states for c in ids}
@@ -76,6 +96,32 @@ def candidate_stats(net, traj, candidates):
 
 
 def fit_child_step(expo_c, cnt_c, k, n_cand):
+    """
+    Fit the couplings of one child's degradation step ``k -> k+1``.
+
+    Checks identifiability (full column rank of the design), then whether the
+    plain MLE exists (:func:`ectbn.learn.params.check_poisson_mle_existence`).
+    Uses the plain Poisson GLM when it exists and Firth's estimator otherwise;
+    rank-deficient designs (or steps with no events) are reported as
+    unidentified with NaN estimates.
+
+    Parameters
+    ----------
+    expo_c, cnt_c : dict
+        One child's entries from :func:`candidate_stats`.
+    k : int
+        Degradation step to fit.
+    n_cand : int
+        Number of candidate parents.
+
+    Returns
+    -------
+    dict or None
+        ``est``, ``se``, ``method`` (``"mle"``, ``"firth"`` or
+        ``"unidentified"``), ``full_rank``, ``mle_exists``, ``act_events``
+        (child events while each candidate was active) and ``events``; ``None``
+        if state ``k`` had no exposure.
+    """
     rows = [(code, e, cnt_c.get((k, code), 0.0)) for (kk, code), e in expo_c.items() if kk == k and e > 0]
     if not rows:
         return None
@@ -102,6 +148,23 @@ def fit_child_step(expo_c, cnt_c, k, n_cand):
 
 
 def run_one(spec: RunSpec) -> tuple[dict, pd.DataFrame]:
+    """
+    Run one suite job: build, simulate, compute statistics, fit.
+
+    Parameters
+    ----------
+    spec : RunSpec
+        Run settings.
+
+    Returns
+    -------
+    info : dict
+        Run-level information: event count, number of edges, timings and the
+        spec's fields.
+    params : pandas.DataFrame
+        One row per (child, step, candidate parent) with the true value,
+        estimate, standard error and fitting diagnostics.
+    """
     t_start = time.time()
     rng = np.random.default_rng(spec.seed)
     net, theta, n_states = build_network(spec, rng)

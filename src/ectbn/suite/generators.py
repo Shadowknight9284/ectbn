@@ -33,6 +33,21 @@ def _add(edges, outdeg, indeg, p, c, spec):
 
 
 def build_graph(spec: RunSpec, rng: np.random.Generator) -> list[tuple[int, int]]:
+    """
+    Random acyclic dependency graph of the spec's family.
+
+    Parameters
+    ----------
+    spec : RunSpec
+        Run settings (family, size, degree limits).
+    rng : numpy.random.Generator
+        Random generator.
+
+    Returns
+    -------
+    list of (int, int)
+        Sorted edges ``(parent_index, child_index)``.
+    """
     n = spec.n_components
     edges: set[tuple[int, int]] = set()
     outdeg = np.zeros(n, int); indeg = np.zeros(n, int)
@@ -82,7 +97,29 @@ def build_graph(spec: RunSpec, rng: np.random.Generator) -> list[tuple[int, int]
 
 
 def build_network(spec: RunSpec, rng: np.random.Generator):
-    """Network, true theta per edge (dict), number of states per component."""
+    """
+    Random network for a run: components, graph and true couplings.
+
+    Each component is a degradation ladder with repairs; its top state is the
+    trigger state. Couplings act on the child's degradation steps.
+
+    Parameters
+    ----------
+    spec : RunSpec
+        Run settings.
+    rng : numpy.random.Generator
+        Random generator.
+
+    Returns
+    -------
+    network : ectbn.Network
+        The network.
+    theta : dict of (str, str) to dict
+        True coupling per edge: ``{"theta": value}``, plus ``"sudden"`` and
+        ``"gradual"`` when the run has pathway effects.
+    n_states : dict of str to int
+        Number of states per component.
+    """
     n = spec.n_components
     ids = _ids(n)
     deg_r, rep_r, par_r = ACTIVITY[spec.activity]
@@ -122,9 +159,22 @@ def build_network(spec: RunSpec, rng: np.random.Generator):
 
 def null_candidates(net: Network, spec: RunSpec, rng: np.random.Generator) -> dict[str, list[tuple[str, str]]]:
     """
-    For each child, extra candidate parents with true theta = 0, as
-    (candidate_id, kind) with kind in {"random", "hard"}. Hard nulls are
-    siblings (other children of the child's parents) or grandparents.
+    Extra candidate parents with true coupling 0, for each child.
+
+    Parameters
+    ----------
+    net : ectbn.Network
+        The network.
+    spec : RunSpec
+        Run settings (``null_edge_frac``, ``hard_null_share``).
+    rng : numpy.random.Generator
+        Random generator.
+
+    Returns
+    -------
+    dict of str to list of (str, str)
+        For each child, ``(candidate_id, kind)`` with kind ``"hard"`` (a sibling
+        or grandparent) or ``"random"``.
     """
     ids = list(net.components)
     children: dict[str, set[str]] = {c: set() for c in ids}

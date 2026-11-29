@@ -36,6 +36,9 @@ class Network:
     """
 
     def __init__(self):
+        """
+        Create an empty network; add components and edges afterwards.
+        """
         self.components: Dict[str, Component] = {}
         self.edges: Dict[Tuple[str, str], np.ndarray] = {}
         self.parents: Dict[str, List[str]] = {}
@@ -181,19 +184,24 @@ class Network:
                                 states_at_last_parent_transition: Optional[Dict[Tuple[str, str], int]] = None,
                                 t: float = 0.0) -> Dict:
         """
-        Compute ALL non-zero effective rates for current system state.
+        All non-zero effective transition rates in a given joint state.
 
         Parameters
         ----------
+        current_states : dict of str to int
+            Current state of every component.
+        previous_states : dict of str to int or None, optional
+            Previous state of components (see :meth:`get_effective_rate`).
+        states_at_last_parent_transition : dict of (str, str) to int, optional
+            Child state at each parent's last transition, keyed by
+            ``(parent_id, child_id)``.
         t : float, optional
-            Simulation time, forwarded to get_effective_rate for
-            Q_schedule-aware components. See get_effective_rate.
+            Simulation time, for components with a ``Q_schedule``.
 
         Returns
         -------
-        dict { (target_id, k, l): float }
-            All (component, from_state, to_state) → effective_rate pairs
-            with rate > 0. Used by the Gillespie simulator.
+        dict of (str, int, int) to float
+            ``(component_id, from_state, to_state) -> rate`` for every rate > 0.
         """
         rate_table = {}
         for cid, comp in self.components.items():
@@ -214,11 +222,26 @@ class Network:
             comp.reset()
 
     def get_current_states(self) -> Dict[str, int]:
-        """Return snapshot of current states of all components."""
+        """
+        Snapshot of every component's current state.
+
+        Returns
+        -------
+        dict of str to int
+            ``component_id -> current_state``.
+        """
         return {cid: comp.current_state for cid, comp in self.components.items()}
 
     def to_dict(self) -> dict:
-        """Serialize network parameters to a plain dict (for saving/loading)."""
+        """
+        Serialize the network's parameters to plain Python types.
+
+        Returns
+        -------
+        dict
+            ``{"components": {...}, "edges": {"src→tgt": theta_as_nested_list}}``,
+            readable by :meth:`from_dict`. Couplings are stored in their 5-D form.
+        """
         return {
             'components': {
                 cid: {
@@ -241,7 +264,22 @@ class Network:
 
     @classmethod
     def from_dict(cls, d: dict) -> 'Network':
-        """Deserialize from dict produced by to_dict()."""
+        """
+        Rebuild a network from the output of :meth:`to_dict`.
+
+        Every component goes through the normal constructor, so its generator
+        (and any ``Q_schedule``) is validated again.
+
+        Parameters
+        ----------
+        d : dict
+            Output of :meth:`to_dict`.
+
+        Returns
+        -------
+        Network
+            The reconstructed network.
+        """
         net = cls()
         for cid, params in d['components'].items():
             q_schedule = params.get('Q_schedule')

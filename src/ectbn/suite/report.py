@@ -91,6 +91,21 @@ def _example_network(family, n=30):
 
 
 def build_report(out_dir, title="Simulation suite report") -> Path:
+    """
+    Write a self-contained HTML report for a sweep directory.
+
+    Parameters
+    ----------
+    out_dir : str or pathlib.Path
+        Sweep output directory containing ``runs.csv`` and ``params.csv``.
+    title : str, optional
+        Report title.
+
+    Returns
+    -------
+    pathlib.Path
+        Path of the written ``report.html``.
+    """
     out = Path(out_dir)
     runs = pd.read_csv(out / "runs.csv")
     params = pd.read_csv(out / "params.csv")

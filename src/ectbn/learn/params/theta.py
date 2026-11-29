@@ -1,27 +1,24 @@
 """
-Estimation of dependency weights theta from cascade event data.
+Estimation of coupling weights theta.
 
-SINGLE PARENT (closed-form MLE):
-    theta_hat = ln(lambda_1_hat / lambda_0_hat)
-              = ln( (n_1/T_1) / (n_0/T_0) )
+Single parent (closed form)::
 
-where:
-    n_0, T_0 = transition count and time in state k when parent NOT active
-    n_1, T_1 = transition count and time in state k when parent IS active
+    theta_hat = log( (n_1 / T_1) / (n_0 / T_0) ),   SE = sqrt(1/n_1 + 1/n_0)
 
-Standard error:
-    SE(theta_hat) = sqrt(1/n_1 + 1/n_0)    [delta method]
+where ``n_0, T_0`` and ``n_1, T_1`` are the transition count and time in
+state ``k`` while the parent is inactive and active.
 
-MULTI-PARENT (log-linear Poisson regression via IRLS):
-    log(lambda_{kl}(a)) = mu_{kl} + theta_{kl}^T * a
+Multiple parents (Poisson log-linear regression)::
 
-where a ∈ {0,1}^p is the parent activation vector.
-Fitted via statsmodels GLM with Poisson family and log link.
+    n_kl(a) ~ Poisson( T_k(a) * exp(mu + theta' a) )
 
-COMPLETE SEPARATION DETECTION:
-    If n_{kl}(a) = 0 for any configuration a where T_k(a) > 0 and a_i = 1
-    for some parent i, the MLE for theta_i diverges to -inf.
-    Detected and handled via Firth's penalty or L2 regularization.
+over the observed parent-activation configurations ``a``, with
+``mu = log Q[k, l]`` fitted jointly. Before fitting, an exact linear-program
+test decides whether the maximum-likelihood estimate exists
+(:func:`ectbn.learn.params.check_poisson_mle_existence`); if it does not, or
+the design is nearly collinear, Firth's penalized estimator is used. A
+configuration with zero events does not by itself mean the MLE fails to
+exist.
 """
 
 import numpy as np
@@ -68,10 +65,21 @@ def estimate_theta_single_parent(
 
 
 def interaction_pairs(n_parents: int) -> List[Tuple[int, int]]:
-    """Canonical ordering of pairwise interaction indices (i, j), i < j,
-    matching the column order estimate_theta_multi_parent appends when
-    include_interactions=True. Exposed so callers can map the tail of
-    theta_hat back to which parent pair each entry belongs to."""
+    """
+    Parent-index pairs of the interaction columns, in column order.
+
+    Parameters
+    ----------
+    n_parents : int
+        Number of parents.
+
+    Returns
+    -------
+    list of (int, int)
+        Pairs ``(i, j)`` with ``i < j``, in the order that
+        :func:`estimate_theta_multi_parent` appends interaction terms when
+        ``include_interactions=True``.
+    """
     return [(i, j) for i in range(n_parents) for j in range(i + 1, n_parents)]
 
 
@@ -86,81 +94,60 @@ def estimate_theta_multi_parent(
     include_interactions: bool = False,
 ) -> Tuple[np.ndarray, np.ndarray, float, float]:
     """
-    Log-linear Poisson regression for multi-parent theta estimation.
+    Couplings of several parents by Poisson log-linear regression.
 
-    Model: n_{kl}(a) ~ Poisson( T_k(a) * exp(mu + theta^T * a) )
-    or, with include_interactions=True:
-    n_{kl}(a) ~ Poisson( T_k(a) * exp(mu + theta^T * a + sum_{i<j} theta_ij * a_i * a_j) )
+    Model::
 
-    Fitted via IRLS (statsmodels GLM Poisson with log link and offset).
+        n_kl(a) ~ Poisson( T_k(a) * exp(mu + theta' a) )
 
-    The fitted intercept mu is exactly log(Q_ul), the baseline rate -
-    jointly identified with theta by the same GLM fit, not estimated
-    separately from a "no parent active" baseline window. This is what
-    makes the estimator usable in dense graphs where no such pure
-    baseline period exists (see Proposition 4 / the identifiability
-    condition: positive exposure in every activation configuration, not
-    specifically the all-inactive one). Previously this intercept was
-    fit but discarded (`theta_hat = result.params[1:]`); it is now
-    returned as Q_hat/Q_se alongside theta_hat/theta_se.
+    or, with ``include_interactions=True``, with added terms
+    ``theta_ij * a_i * a_j`` for every parent pair. The intercept ``mu`` is
+    ``log Q[k, l]`` and is fitted jointly with ``theta``, so no period with all
+    parents inactive is needed: the parameters are identified when the design
+    matrix over the observed configurations has full column rank.
 
-    `a_i` need not be binary - `counts`/`exposures` keys can be tuples of
-    any non-negative real values (graded/continuous activation, e.g. a
-    measured stress level rather than a hard trigger-state indicator).
-    statsmodels' GLM handles continuous covariates natively; nothing
-    here assumes {0,1}. This support is estimation-side only - it does
-    not change Component/Network's discrete trigger-state simulation
-    semantics (see CLAUDE.md on why that's deliberately left alone).
-    Separation is decided by check_poisson_mle_existence (exact, works for
-    binary or graded activations); the older check_separation_multi
-    heuristic is kept for backward compatibility but no longer used here.
+    Activations need not be binary: configuration keys can hold any
+    non-negative real values (graded activation). This applies to estimation
+    only; simulation still uses discrete trigger states.
 
     Parameters
     ----------
-    counts : dict { tuple(a_1,...,a_p): int }
-        Observed k→l transition counts for each activation configuration.
-        Keys are tuples, one value per parent (0/1 for the standard
-        binary-trigger case; any non-negative real for graded activation).
-    exposures : dict { tuple(a_1,...,a_p): float }
-        Total time in state k for each activation configuration.
+    counts : dict of tuple to int
+        Observed ``k -> l`` transition count for each activation configuration
+        ``(a_1, ..., a_p)``.
+    exposures : dict of tuple to float
+        Time spent in state ``k`` in each configuration. Configurations with
+        zero exposure are dropped.
     n_parents : int
-        Number of parents (= p).
+        Number of parents ``p``.
     k, l : int
-        Transition pair (for labeling).
-    regularization : str
-        'none'  — standard MLE (fails under separation)
-        'l2'    — L2 ridge penalty
-        'firth' — Firth's bias-reduced estimator (recommended default)
-    lambda_ridge : float
-        Ridge penalty weight (only used if regularization='l2').
-    include_interactions : bool
-        If True, append pairwise interaction columns a_i * a_j (i < j)
-        to the design matrix, relaxing the additive-in-log-space
-        assumption (paper Section 8.3, limitation 4) to allow
-        synergistic/antagonistic multi-parent effects. theta_hat/theta_se
-        are extended accordingly: entries [0:n_parents] are main
-        effects, entries [n_parents:] are interaction terms in the
-        order given by interaction_pairs(n_parents).
+        Transition being modelled (used in messages).
+    regularization : {'none', 'firth', 'l2'}, optional
+        ``'none'`` (default) fits the plain MLE, but switches to Firth's
+        estimator with a warning when the MLE does not exist or the design is
+        nearly collinear (condition number of ``X'X`` above 1e6). ``'firth'``
+        always uses Firth's penalized likelihood; ``'l2'`` uses a ridge penalty.
+    lambda_ridge : float, optional
+        Ridge penalty weight (``regularization='l2'`` only).
+    include_interactions : bool, optional
+        Add pairwise interaction columns ``a_i * a_j`` (``i < j``) in the order
+        given by :func:`interaction_pairs`.
 
     Returns
     -------
-    theta_hat : np.ndarray, shape (n_parents,) or (n_parents + n_pairs,)
-        Estimated log-rate modifiers: main effects, then (if
-        include_interactions) pairwise interaction terms.
-    theta_se : np.ndarray, same shape as theta_hat
-        Standard errors from Fisher information matrix.
+    theta_hat : numpy.ndarray
+        Main effects (first ``n_parents`` entries), then interaction terms.
+    theta_se : numpy.ndarray
+        Standard errors, from the inverse Fisher information.
     Q_hat : float
-        Jointly-fitted baseline rate Q[k,l] = exp(intercept).
+        Baseline rate ``Q[k, l] = exp(mu)``.
     Q_se : float
-        Standard error of Q_hat, via the delta method
-        (SE(exp(X)) ≈ exp(X) * SE(X) for X near its estimate).
+        Its standard error by the delta method.
 
     Notes
     -----
-    Requires: statsmodels >= 0.14.0
-    Computational cost: O(2^p * p^2) per (k,l) pair (main effects only);
-    interaction terms add O(p^2) columns.
-    For p > 10, consider pruning inactive parents first.
+    Requires statsmodels >= 0.14. The number of configurations grows as
+    ``2**p`` for binary activations.
     """
     import statsmodels.api as sm
     from ectbn.learn.params.separation import check_poisson_mle_existence
@@ -239,24 +226,17 @@ def _firth_poisson(X, y, offset, n_parents):
     """
     Firth's penalized likelihood for Poisson log-linear regression.
 
-    Penalized log-likelihood:
-        ell_F(theta) = ell(theta) + (1/2) log det(I(theta))
-    where I(theta) is the Fisher information matrix of the Poisson GLM.
-    Maximised via BFGS on the negated penalized objective.
-
-    This estimator always yields finite estimates under complete separation
-    (Heinze & Schemper 2002, Theorem 1).
-
-    PRIORITY: Separation checking takes precedence over the MAP fallback
-    (Section 6.4). If separation is detected, Firth's estimator is used
-    regardless of n_1. The MAP fallback is used only when n_1 < threshold
-    AND no separation is detected.
+    Maximizes ``l(beta) + 0.5 * log det I(beta)``, where ``I`` is the Fisher
+    information of the Poisson GLM, by BFGS. The penalty is intended to keep
+    estimates finite when the plain MLE does not exist.
 
     References
     ----------
-    Firth (1993) Biometrika 80(1):27-38          [original bias-reduction]
-    Heinze & Schemper (2002) Stat Med 21:2409    [logistic implementation]
-    Puhr et al. (2017) Stat Med 36(14):2302      [Poisson/hazards extension]
+    Firth, D. (1993). Bias reduction of maximum likelihood estimates.
+    Biometrika 80(1), 27-38.
+    Heinze, G. and Schemper, M. (2002). A solution to the problem of
+    separation in logistic regression. Statistics in Medicine 21, 2409-2419
+    (the logistic-regression case).
     """
     from scipy.optimize import minimize
 

@@ -37,8 +37,7 @@ class Component:
         Starting state for simulation. Defaults to 0.
     Q_schedule : list of (float, np.ndarray), optional
         Piecewise-constant time-varying generator overrides, for
-        non-homogeneous simulation (paper Section 8.4, "Non-homogeneous
-        GS-CTMC"). Each entry (t_start, Q_regime) means: from t_start
+        non-homogeneous simulation. Each entry (t_start, Q_regime) means: from t_start
         onward (until the next entry's t_start, or indefinitely for the
         last entry), the component's active generator is Q_regime
         instead of the baseline Q. t_start values must be strictly
@@ -113,9 +112,18 @@ class Component:
 
     def active_Q(self, t: float) -> np.ndarray:
         """
-        Return the generator matrix active at time t, accounting for
-        Q_schedule. Returns the baseline Q if Q_schedule is None or if
-        t precedes every scheduled t_start.
+        Generator matrix in force at time ``t``.
+
+        Parameters
+        ----------
+        t : float
+            Simulation time.
+
+        Returns
+        -------
+        numpy.ndarray
+            The last ``Q_schedule`` regime whose start time is ``<= t``, or the
+            baseline ``Q`` if there is no schedule or ``t`` precedes it.
         """
         if not self.Q_schedule:
             return self.Q
@@ -128,11 +136,30 @@ class Component:
         return active
 
     def is_in_trigger_state(self) -> bool:
-        """Return True if current_state is in trigger_states."""
+        """
+        Whether the component's current state is a trigger state.
+
+        Returns
+        -------
+        bool
+            ``True`` if ``current_state`` is in ``trigger_states``.
+        """
         return self.current_state in self.trigger_states
 
     def get_label(self, state: int) -> str:
-        """Return human-readable label for state integer."""
+        """
+        Human-readable label of a state.
+
+        Parameters
+        ----------
+        state : int
+            State index.
+
+        Returns
+        -------
+        str
+            The label from ``state_labels``.
+        """
         return self.state_labels[state]
 
     def reset(self):

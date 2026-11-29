@@ -1,3 +1,6 @@
+"""
+Command-line entry point: ``python -m ectbn.suite run|report``.
+"""
 import argparse
 import json
 
@@ -5,6 +8,13 @@ from ectbn.suite import build_report, run_sweep
 
 
 def main():
+    """
+    Parse command-line arguments and run a sweep or rebuild a report.
+
+    ``run SWEEP --out DIR [--workers N] [--no-report]`` runs a sweep (resuming
+    any finished runs) and writes ``report.html``; ``report DIR [--title T]``
+    rebuilds the report from existing results.
+    """
     ap = argparse.ArgumentParser(prog="python -m ectbn.suite")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="run a sweep (resumable) and build its report")

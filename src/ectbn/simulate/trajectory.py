@@ -64,7 +64,16 @@ class Trajectory:
         return state
 
     def to_dataframe(self):
-        """Convert to a tidy DataFrame with one row per event."""
+        """
+        Convert the trajectory to a table with one row per event.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Columns ``time``, ``component``, ``from_state``, ``to_state`` and one
+            ``state_<component_id>`` column per component (the joint state after
+            the event). The first row is the initial state at ``t = 0``.
+        """
         import pandas as pd
         rows = []
         for ev in self.events:
