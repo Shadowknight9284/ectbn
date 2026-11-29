@@ -26,6 +26,13 @@ import pandas as pd
 from typing import Dict, List, Optional, Tuple
 import warnings
 
+#: Standard errors above this mean a Firth fit is numerically degenerate.
+FIRTH_SE_LIMIT = 1e3
+
+
+class FirthConvergenceWarning(RuntimeWarning):
+    """Firth's estimator did not reach a reliable finite optimum."""
+
 
 def estimate_theta_single_parent(
     n_0: int, T_0: float,
@@ -228,7 +235,16 @@ def _firth_poisson(X, y, offset, n_parents):
 
     Maximizes ``l(beta) + 0.5 * log det I(beta)``, where ``I`` is the Fisher
     information of the Poisson GLM, by BFGS. The penalty is intended to keep
-    estimates finite when the plain MLE does not exist.
+    estimates finite when the plain MLE does not exist. A ``1e-8`` ridge is
+    added inside the log-determinant and to the information used for standard
+    errors.
+
+    Warns
+    -----
+    FirthConvergenceWarning
+        If the optimizer reports failure, the output is not finite, or a
+        standard error exceeds ``FIRTH_SE_LIMIT`` (information numerically zero
+        in some direction). The estimates are returned unchanged.
 
     References
     ----------
@@ -261,6 +277,22 @@ def _firth_poisson(X, y, offset, n_parents):
     I_mat = X.T @ W @ X + 1e-8 * np.eye(X.shape[1])
     cov = np.linalg.inv(I_mat)
     se = np.sqrt(np.diag(cov))
+
+    # Never fail silently: flag an optimizer failure, non-finite output, or a
+    # standard error so large that the information in some direction is
+    # numerically zero (the 1e-8 ridge then sets the SE at about 1e4). The
+    # last case occurs when BFGS drifts far out along a flat direction of the
+    # ridged objective and still reports success.
+    if (not result.success or not np.all(np.isfinite(beta_hat))
+            or not np.all(np.isfinite(se)) or np.any(se > FIRTH_SE_LIMIT)):
+        warnings.warn(
+            "Firth estimate did not converge to a reliable finite value "
+            f"(optimizer: {result.message!r}; max |estimate| = "
+            f"{np.max(np.abs(beta_hat)):.3g}; max SE = {np.nanmax(se):.3g}). "
+            "Treat these estimates and standard errors as unreliable.",
+            FirthConvergenceWarning,
+            stacklevel=2,
+        )
 
     return beta_hat, se  # Full vector, intercept at index 0
 

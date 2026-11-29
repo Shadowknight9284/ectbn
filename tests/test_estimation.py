@@ -351,3 +351,32 @@ def test_theta_map_finite_when_n1_is_zero():
                              bounds=(-20, 20), method="bounded").x
     assert theta_map == pytest.approx(direct, abs=1e-5)
     assert theta_map < 0  # no events while active pulls theta below the prior mean
+
+
+# --- Firth convergence is never silent -------------------------------------------
+
+# A design from a simulation sweep (chain family, child C012, step 0) where the
+# BFGS search drifts to theta = -29.5 with SE ~ 1e4 while reporting success. The
+# exact Firth optimum is finite here (theta ~ -0.39), so this is numerical.
+_FIRTH_BAD_X = np.array([[1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [1.0, 0.0, 1.0]])
+_FIRTH_BAD_Y = np.array([128.0, 0.0, 0.0])
+_FIRTH_BAD_T = np.array([6568.0736753352385, 37.83611676726244, 20.002169797838175])
+
+
+def test_firth_warns_when_it_does_not_converge_to_a_reliable_value():
+    from ectbn.learn.params.theta import FirthConvergenceWarning, _firth_poisson
+    with pytest.warns(FirthConvergenceWarning):
+        beta, se = _firth_poisson(_FIRTH_BAD_X, _FIRTH_BAD_Y, np.log(_FIRTH_BAD_T), 2)
+    assert np.max(se) > 1e3  # output itself is unchanged; only flagged
+
+
+def test_firth_does_not_warn_on_a_well_behaved_separated_fit():
+    import warnings
+    from ectbn.learn.params.theta import _firth_poisson
+    X = np.array([[1, 0, 0], [1, 1, 0], [1, 0, 1], [1, 1, 1]], float)
+    y = np.array([40.0, 0.0, 30.0, 0.0])
+    T = np.array([400.0, 50.0, 300.0, 40.0])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        beta, se = _firth_poisson(X, y, np.log(T), 2)
+    assert np.all(np.isfinite(beta)) and np.all(se < 10)

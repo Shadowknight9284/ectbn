@@ -7,6 +7,7 @@ from ectbn.learn.params.theta import (
     estimate_theta_single_parent,
     estimate_theta_multi_parent,
     interaction_pairs,
+    FirthConvergenceWarning,
 )
 from ectbn.learn.params.bayesian import (
     estimate_theta_map,
@@ -37,6 +38,7 @@ __all__ = [
     "estimate_theta_single_parent",
     "estimate_theta_multi_parent",
     "interaction_pairs",
+    "FirthConvergenceWarning",
     "estimate_theta_map",
     "estimate_theta_mcmc",
     "estimate_theta_hierarchical_mcmc",
