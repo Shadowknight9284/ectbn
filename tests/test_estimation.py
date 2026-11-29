@@ -380,3 +380,12 @@ def test_firth_does_not_warn_on_a_well_behaved_separated_fit():
         warnings.simplefilter("error")
         beta, se = _firth_poisson(X, y, np.log(T), 2)
     assert np.all(np.isfinite(beta)) and np.all(se < 10)
+
+
+def test_theta_multi_parent_raises_without_any_exposure():
+    # Previously returned theta = 0, SE = 1, Q = NaN, which reads as a real
+    # (null) estimate.
+    with pytest.raises(ValueError, match="no configuration has positive exposure"):
+        estimate_theta_multi_parent({(0, 1): 3}, {(0, 0): 0.0, (0, 1): 0.0}, 2, 0, 1)
+    with pytest.raises(ValueError, match="no configuration has positive exposure"):
+        estimate_theta_multi_parent({}, {}, 2, 0, 1)

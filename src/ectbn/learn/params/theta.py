@@ -151,6 +151,11 @@ def estimate_theta_multi_parent(
     Q_se : float
         Its standard error by the delta method.
 
+    Raises
+    ------
+    ValueError
+        If no configuration has positive exposure.
+
     Notes
     -----
     Requires statsmodels >= 0.14. The number of configurations grows as
@@ -180,9 +185,12 @@ def estimate_theta_multi_parent(
         offset.append(np.log(exposure))
 
     if len(X_rows) == 0:
-        # No exposure observed in any configuration - theta and the
-        # baseline rate are both completely unidentifiable.
-        return np.zeros(n_theta), np.ones(n_theta), np.nan, np.nan
+        # No exposure in any configuration: theta and the baseline rate are
+        # unidentifiable. Raise rather than return placeholder numbers.
+        raise ValueError(
+            f"Transition ({k},{l}): no configuration has positive exposure, "
+            "so neither theta nor the baseline rate can be estimated."
+        )
 
     X = np.array(X_rows)
     y = np.array(y)
