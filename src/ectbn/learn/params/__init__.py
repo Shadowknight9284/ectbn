@@ -21,6 +21,7 @@ from ectbn.learn.params.separation import (
     coactivation_correlation,
 )
 from ectbn.learn.params.sufficient_stats import compute_exposures_and_counts
+from ectbn.learn.params.cim import estimate_cims
 from ectbn.learn.params.joint_path import (
     joint_path_log_likelihood,
     fit_joint_theta_mle,
@@ -47,6 +48,7 @@ __all__ = [
     "check_poisson_mle_existence",
     "coactivation_correlation",
     "compute_exposures_and_counts",
+    "estimate_cims",
     "joint_path_log_likelihood",
     "fit_joint_theta_mle",
     "compute_exposures_and_counts_by_prev_state",

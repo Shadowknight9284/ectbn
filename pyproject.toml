@@ -50,6 +50,8 @@ dev = [
     "pytest-cov>=4.1",
     "ruff>=0.6",
     "pyyaml>=6.0",
+    # Cross-check against pyAgrum's CTBN learner (pyagrum needs Python >= 3.11).
+    "pyagrum>=2.0; python_version >= '3.11'",
 ]
 
 [tool.hatch.version]

@@ -245,3 +245,140 @@ def exact_availabilities(pi: np.ndarray, states: list, comp_ids: list) -> tuple:
                           if all(s[idx_c][1] == 0 for idx_c in range(n_comps))))
 
     return comp_avails, sys_avail
+
+
+def amalgamated_generator(network) -> tuple:
+    """
+    Joint generator over current states of a history-free network (CTBN).
+
+    This is the CTBN amalgamation of the components' conditional intensity
+    matrices (:func:`ectbn.model.ctbn.to_cims`): the rate from joint state
+    ``s`` to a state ``s'`` that differs only in component ``c`` is
+    ``CIM_c[s_c, s'_c | parents' states in s]``; states differing in more than
+    one component have rate zero.
+
+    Parameters
+    ----------
+    network : ectbn.Network
+        A history-free, time-homogeneous network.
+
+    Returns
+    -------
+    Q : numpy.ndarray
+        Dense generator of shape ``(n, n)``, ``n`` = product of state counts.
+    states : list of tuple of int
+        Joint current states, ``states[i][c]`` in the order of ``comp_ids``.
+    comp_ids : list of str
+        Component order.
+
+    Raises
+    ------
+    ValueError
+        If the network is not a CTBN (see :func:`ectbn.model.ctbn.to_cims`).
+    """
+    from ectbn.model.ctbn import to_cims
+
+    cims = to_cims(network)
+    comp_ids = list(network.components)
+    pos = {cid: i for i, cid in enumerate(comp_ids)}
+    states = list(iterproduct(*(range(network.components[c].n_states) for c in comp_ids)))
+    index = {s: i for i, s in enumerate(states)}
+    Q = np.zeros((len(states), len(states)))
+    for s in states:
+        for c in comp_ids:
+            u = tuple(s[pos[p]] for p in network.parents[c])
+            M = cims[c][u]
+            for l in range(M.shape[0]):
+                if l == s[pos[c]] or M[s[pos[c]], l] == 0.0:
+                    continue
+                s_next = list(s)
+                s_next[pos[c]] = l
+                Q[index[s], index[tuple(s_next)]] += M[s[pos[c]], l]
+    np.fill_diagonal(Q, -Q.sum(axis=1))
+    return Q, states, comp_ids
+
+
+def initial_state_index(network, states, comp_ids) -> int:
+    """
+    Index of the network's starting state in an enumerated state list.
+
+    Every component starts in its ``initial_state``; in the enriched state
+    space its previous state and its memory slots also equal its initial
+    state, which is how :func:`ectbn.simulate_gillespie` starts.
+
+    Parameters
+    ----------
+    network : ectbn.Network
+        The network.
+    states : list of tuple
+        States from :func:`enumerate_enriched_states` or
+        :func:`amalgamated_generator`.
+    comp_ids : list of str
+        Component order used by ``states``.
+
+    Returns
+    -------
+    int
+        Position of the starting state in ``states``.
+    """
+    init = [network.components[c].initial_state for c in comp_ids]
+    if isinstance(states[0][0], tuple):
+        start = tuple((x, x) + (x,) * len(network.parents[c]) for c, x in zip(comp_ids, init))
+    else:
+        start = tuple(init)
+    return states.index(start)
+
+
+def transient_distribution(Q, p0, t: float) -> np.ndarray:
+    """
+    Distribution at time ``t``: ``p(t) = p0 @ expm(Q t)``.
+
+    Parameters
+    ----------
+    Q : numpy.ndarray or scipy.sparse matrix
+        Generator. A dense matrix uses :func:`scipy.linalg.expm`; a sparse one
+        uses :func:`scipy.sparse.linalg.expm_multiply`.
+    p0 : numpy.ndarray
+        Initial distribution over the same states.
+    t : float
+        Time, ``>= 0``.
+
+    Returns
+    -------
+    numpy.ndarray
+        Distribution at time ``t``.
+    """
+    p0 = np.asarray(p0, dtype=float)
+    if sp.issparse(Q):
+        return spla.expm_multiply(Q.T.tocsr() * t, p0)
+    from scipy.linalg import expm
+    return p0 @ expm(np.asarray(Q) * t)
+
+
+def current_state_marginals(p, states, comp_ids, network) -> dict:
+    """
+    Marginal distribution of each component's current state.
+
+    Parameters
+    ----------
+    p : numpy.ndarray
+        Distribution over ``states``.
+    states : list of tuple
+        Enriched states (:func:`enumerate_enriched_states`) or plain joint
+        states (:func:`amalgamated_generator`).
+    comp_ids : list of str
+        Component order used by ``states``.
+    network : ectbn.Network
+        The network (for state counts).
+
+    Returns
+    -------
+    dict of str to numpy.ndarray
+        ``marginals[c][k]`` = probability that component ``c`` is in state ``k``.
+    """
+    enriched = isinstance(states[0][0], tuple)
+    out = {c: np.zeros(network.components[c].n_states) for c in comp_ids}
+    for prob, s in zip(p, states):
+        for i, c in enumerate(comp_ids):
+            out[c][s[i][1] if enriched else s[i]] += prob
+    return out
