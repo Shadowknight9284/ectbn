@@ -125,8 +125,11 @@ def main() -> None:
     a = ap.parse_args()
     res = compute()
     a.out.mkdir(parents=True, exist_ok=True)
-    (a.out / "ablation_results.json").write_text(json.dumps(res, indent=2) + "\n")
     plot(res, a.out)
+    # Record the matplotlib version that drew the stored image: pixel-level
+    # comparison is only meaningful under the same version.
+    res["matplotlib"] = matplotlib.__version__
+    (a.out / "ablation_results.json").write_text(json.dumps(res, indent=2) + "\n")
     print(json.dumps(res, indent=2))
 
 
