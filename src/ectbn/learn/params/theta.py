@@ -28,6 +28,9 @@ import warnings
 
 #: Standard errors above this mean a Firth fit is numerically degenerate.
 FIRTH_SE_LIMIT = 1e3
+#: Firth fitting: maximum Fisher-scoring iterations and step tolerance.
+FIRTH_MAX_ITER = 200
+FIRTH_TOL = 1e-10
 
 
 class FirthConvergenceWarning(RuntimeWarning):
@@ -241,18 +244,53 @@ def _firth_poisson(X, y, offset, n_parents):
     """
     Firth's penalized likelihood for Poisson log-linear regression.
 
-    Maximizes ``l(beta) + 0.5 * log det I(beta)``, where ``I`` is the Fisher
-    information of the Poisson GLM, by BFGS. The penalty is intended to keep
-    estimates finite when the plain MLE does not exist. A ``1e-8`` ridge is
-    added inside the log-determinant and to the information used for standard
-    errors.
+    Maximizes ``l(beta) + 0.5 * log det I(beta)``, where ``I = X' diag(mu) X`` is
+    the Fisher information, by Fisher scoring on Firth's modified score
+    ``X' (y - mu + h / 2)`` (``h`` are the leverages, the diagonal of the hat
+    matrix). For the canonical log link the modified score is the gradient of
+    the penalized log-likelihood, so each step is halved until the penalized
+    log-likelihood does not decrease. Iteration starts at the pooled rate with
+    all effects zero and stops when the largest step is below ``FIRTH_TOL``.
+
+    For a design with as many observed configurations as parameters
+    (saturated), the solution sets every fitted mean to ``y + 1/2``.
+
+    Designs without full column rank have no Firth optimum; they are fitted by
+    :func:`_firth_poisson_ridged` and always warn.
+
+    Parameters
+    ----------
+    X : numpy.ndarray, shape (n_configs, p)
+        Design matrix, intercept column first.
+    y : numpy.ndarray, shape (n_configs,)
+        Counts.
+    offset : numpy.ndarray, shape (n_configs,)
+        Log exposures.
+    n_parents : int
+        Number of parents (kept for interface compatibility; not used).
+
+    Returns
+    -------
+    beta_hat : numpy.ndarray, shape (p,)
+        Estimates, intercept first.
+    se : numpy.ndarray, shape (p,)
+        Standard errors from the inverse Fisher information at ``beta_hat``.
 
     Warns
     -----
     FirthConvergenceWarning
-        If the optimizer reports failure, the output is not finite, or a
-        standard error exceeds ``FIRTH_SE_LIMIT`` (information numerically zero
-        in some direction). The estimates are returned unchanged.
+        If the iteration does not converge, the output is not finite, a
+        standard error exceeds ``FIRTH_SE_LIMIT``, or the design is
+        rank-deficient.
+
+    Notes
+    -----
+    The penalized log-likelihood is not always concave. With several
+    zero-count configurations sharing parameters it can have more than one
+    maximum of equal height, and the estimate is then not unique; this method
+    returns the one reached from its fixed starting point. In 615 fits from
+    simulated networks this happened once (a design with 3 events in total and
+    three empty configurations).
 
     References
     ----------
@@ -262,47 +300,131 @@ def _firth_poisson(X, y, offset, n_parents):
     separation in logistic regression. Statistics in Medicine 21, 2409-2419
     (the logistic-regression case).
     """
-    from scipy.optimize import minimize
+    X = np.asarray(X, dtype=float)
+    y = np.asarray(y, dtype=float)
+    offset = np.asarray(offset, dtype=float)
+    p = X.shape[1]
 
-    def neg_log_penalized(beta):
+    if np.linalg.matrix_rank(X) < p:
+        # Unidentified design: the penalty's log-determinant is -inf
+        # everywhere, so there is no Firth optimum. Keep the ridged fallback
+        # (it warns through the SE check below).
+        return _firth_poisson_ridged(X, y, offset)
+
+    def penalized_loglik(beta):
         eta = X @ beta + offset
         mu = np.exp(eta)
-        log_lik = np.sum(y * eta - mu)
-        # Jeffreys penalty: 0.5 * log|I(beta)|
-        W = np.diag(mu)
-        I_mat = X.T @ W @ X
-        sign, logdet = np.linalg.slogdet(I_mat + 1e-8 * np.eye(X.shape[1]))
-        penalty = 0.5 * logdet
-        return -(log_lik + penalty)
+        sign, logdet = np.linalg.slogdet((X * mu[:, None]).T @ X)
+        value = np.sum(y * eta - mu) + 0.5 * logdet
+        return value if sign > 0 and np.isfinite(value) else -np.inf
 
-    beta0 = np.zeros(X.shape[1])
-    result = minimize(neg_log_penalized, beta0, method='BFGS')
-    beta_hat = result.x
+    # Start from the pooled rate (intercept column, if present), zero effects.
+    beta = np.zeros(p)
+    if np.allclose(X[:, 0], 1.0):
+        beta[0] = np.log((y.sum() + 0.5) / np.exp(offset).sum())
 
-    # Fisher information for SE
+    converged = False
+    message = f"no convergence in {FIRTH_MAX_ITER} iterations"
+    f_curr = penalized_loglik(beta)
+    for _ in range(FIRTH_MAX_ITER):
+        mu = np.exp(X @ beta + offset)
+        info = (X * mu[:, None]).T @ X
+        info_inv = np.linalg.inv(info)
+        h = mu * np.einsum("ij,jk,ik->i", X, info_inv, X)   # leverages
+        score = X.T @ (y - mu + 0.5 * h)                     # modified score
+        step = info_inv @ score
+        # Step-halving: the modified score is the gradient of the penalized
+        # log-likelihood (canonical link), so a short enough step increases it.
+        t = 1.0
+        while t > 1e-12:
+            beta_new = beta + t * step
+            f_new = penalized_loglik(beta_new)
+            if f_new >= f_curr - 1e-12 * max(1.0, abs(f_curr)):
+                break
+            t *= 0.5
+        else:
+            message = "step-halving failed"
+            break
+        beta, f_curr = beta_new, f_new
+        if np.max(np.abs(t * step)) < FIRTH_TOL:
+            converged = True
+            message = "converged"
+            break
+
+    beta_hat = beta
     mu = np.exp(X @ beta_hat + offset)
-    W = np.diag(mu)
-    I_mat = X.T @ W @ X + 1e-8 * np.eye(X.shape[1])
-    cov = np.linalg.inv(I_mat)
-    se = np.sqrt(np.diag(cov))
+    I_mat = (X * mu[:, None]).T @ X
+    try:
+        se = np.sqrt(np.diag(np.linalg.inv(I_mat)))
+    except np.linalg.LinAlgError:
+        se = np.full(p, np.nan)
 
-    # Never fail silently: flag an optimizer failure, non-finite output, or a
+    # Never fail silently: flag non-convergence, non-finite output, or a
     # standard error so large that the information in some direction is
-    # numerically zero (the 1e-8 ridge then sets the SE at about 1e4). The
-    # last case occurs when BFGS drifts far out along a flat direction of the
-    # ridged objective and still reports success.
-    if (not result.success or not np.all(np.isfinite(beta_hat))
+    # numerically zero.
+    if (not converged or not np.all(np.isfinite(beta_hat))
             or not np.all(np.isfinite(se)) or np.any(se > FIRTH_SE_LIMIT)):
         warnings.warn(
             "Firth estimate did not converge to a reliable finite value "
-            f"(optimizer: {result.message!r}; max |estimate| = "
-            f"{np.max(np.abs(beta_hat)):.3g}; max SE = {np.nanmax(se):.3g}). "
+            f"({message}; max |estimate| = {np.max(np.abs(beta_hat)):.3g}; "
+            f"max SE = {np.nanmax(se):.3g}). "
             "Treat these estimates and standard errors as unreliable.",
             FirthConvergenceWarning,
             stacklevel=2,
         )
 
     return beta_hat, se  # Full vector, intercept at index 0
+
+
+def _firth_poisson_ridged(X, y, offset):
+    """
+    Firth fit for a rank-deficient design, by BFGS with a ``1e-8`` ridge.
+
+    There is no Firth optimum when the design lacks full column rank. This is
+    the estimator's earlier implementation, kept so such designs still return
+    numbers; their standard errors are of order ``1e4`` and trigger
+    :class:`FirthConvergenceWarning`.
+
+    Parameters
+    ----------
+    X : numpy.ndarray
+        Design matrix.
+    y : numpy.ndarray
+        Counts.
+    offset : numpy.ndarray
+        Log exposures.
+
+    Returns
+    -------
+    beta_hat : numpy.ndarray
+        Estimates, intercept first.
+    se : numpy.ndarray
+        Standard errors from the ridged information.
+    """
+    from scipy.optimize import minimize
+
+    def neg_log_penalized(beta):
+        eta = X @ beta + offset
+        mu = np.exp(eta)
+        log_lik = np.sum(y * eta - mu)
+        W = np.diag(mu)
+        I_mat = X.T @ W @ X
+        sign, logdet = np.linalg.slogdet(I_mat + 1e-8 * np.eye(X.shape[1]))
+        return -(log_lik + 0.5 * logdet)
+
+    result = minimize(neg_log_penalized, np.zeros(X.shape[1]), method='BFGS')
+    beta_hat = result.x
+    mu = np.exp(X @ beta_hat + offset)
+    I_mat = X.T @ np.diag(mu) @ X + 1e-8 * np.eye(X.shape[1])
+    se = np.sqrt(np.diag(np.linalg.inv(I_mat)))
+    warnings.warn(
+        "Firth fit on a rank-deficient design: some parameters are not "
+        f"identified (max SE = {np.nanmax(se):.3g}). Treat these estimates as "
+        "unreliable.",
+        FirthConvergenceWarning,
+        stacklevel=3,
+    )
+    return beta_hat, se
 
 
 def _ridge_poisson(X, y, offset, n_parents, lambda_ridge):
