@@ -22,7 +22,7 @@ from ectbn.simulate.gillespie import simulate_gillespie
 from ectbn.simulate.trajectory import Trajectory, Event
 from ectbn.simulate.batch import run_batch
 
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0"
 
 __all__ = [
     "Component",

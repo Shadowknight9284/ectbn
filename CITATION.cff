@@ -13,6 +13,8 @@ authors:
     given-names: Pranav
     orcid: "https://orcid.org/0009-0009-3368-3083"
 license: BSD-3-Clause
+version: "0.1.0"
+date-released: "2026-11-29"
 repository-code: "https://github.com/Shadowknight9284/ectbn"
 keywords:
   - continuous-time Markov chain

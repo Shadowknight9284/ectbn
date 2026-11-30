@@ -2,7 +2,7 @@
 
 **Coupled continuous-time Markov chains with event-triggered enriched state.**
 
-> **Status: research code. v0.1 is coming in December 2026.** The API may change before then.
+> **Status: research code, v0.1.0.** The API may change in later 0.x releases.
 
 `ectbn` models cascading failures in networks of interacting components. Each component is
 its own continuous-time Markov chain, and a directed edge multiplies a child's transition rate
@@ -50,14 +50,17 @@ parent's previous state recovers both: 2.52 and 0.27. (Simulated data: 60 replic
 
 ## Install
 
-Not on PyPI yet. From a clone of this repository, with [uv](https://docs.astral.sh/uv/):
+```bash
+pip install ectbn            # core library
+pip install "ectbn[suite]"   # plus the YAML-driven sweep suite
+```
+
+For development, from a clone of this repository, with [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv sync --all-extras     # package, the optional sweep suite, and dev tools
 uv run pytest tests/
 ```
-
-or with pip: `pip install -e ".[suite]"`.
 
 ## Package layout
 
@@ -83,6 +86,7 @@ If you use this software, please cite it (see also [`CITATION.cff`](CITATION.cff
   author = {Tikkawar, Pranav},
   title  = {ectbn: Coupled continuous-time Markov chains with event-triggered enriched state},
   year   = {2026},
+  version = {0.1.0},
   url    = {https://github.com/Shadowknight9284/ectbn}
 }
 ```
