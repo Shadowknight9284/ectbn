@@ -1,6 +1,5 @@
 """
-Conditional intensity matrices estimated as in a continuous-time Bayesian
-network.
+Conditional intensity matrices, estimated as in a continuous-time Bayesian network.
 
 For each component ``c``, each configuration ``u`` of its parents' current
 states, and each pair of states ``k != l``, the maximum-likelihood estimate is
@@ -12,12 +11,11 @@ no enriched state), which is the standard CTBN parameter estimate.
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Dict, List, Tuple
 
 import numpy as np
 
 
-def estimate_cims(network, trajectories: List) -> Tuple[dict, dict, dict]:
+def estimate_cims(network, trajectories: list) -> tuple[dict, dict, dict]:
     """
     Unrestricted CIM estimates from trajectories, given the graph.
 
@@ -43,8 +41,8 @@ def estimate_cims(network, trajectories: List) -> Tuple[dict, dict, dict]:
         ``exposures[c][(u, k)]``: time ``c`` spent in ``k``.
     """
     comp_ids = list(network.components)
-    counts: Dict[str, Dict[tuple, int]] = {c: defaultdict(int) for c in comp_ids}
-    exposures: Dict[str, Dict[tuple, float]] = {c: defaultdict(float) for c in comp_ids}
+    counts: dict[str, dict[tuple, int]] = {c: defaultdict(int) for c in comp_ids}
+    exposures: dict[str, dict[tuple, float]] = {c: defaultdict(float) for c in comp_ids}
 
     for traj in trajectories:
         events = traj.events
@@ -61,7 +59,7 @@ def estimate_cims(network, trajectories: List) -> Tuple[dict, dict, dict]:
                 u = tuple(state[p] for p in network.parents[c])
                 counts[c][(u, nxt.from_state, nxt.to_state)] += 1
 
-    cims: Dict[str, Dict[tuple, np.ndarray]] = {}
+    cims: dict[str, dict[tuple, np.ndarray]] = {}
     for c in comp_ids:
         m = network.components[c].n_states
         cims[c] = {}

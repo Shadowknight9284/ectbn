@@ -2,6 +2,9 @@
 
 **Coupled continuous-time Markov chains with event-triggered enriched state.**
 
+[![PyPI](https://img.shields.io/pypi/v/ectbn)](https://pypi.org/project/ectbn/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24706834.svg)](https://doi.org/10.5281/zenodo.24706834)
+
 > **Status: research code, v0.1.0.** The API may change in later 0.x releases.
 
 `ectbn` models cascading failures in networks of interacting components. Each component is
@@ -87,9 +90,12 @@ If you use this software, please cite it (see also [`CITATION.cff`](CITATION.cff
   title  = {ectbn: Coupled continuous-time Markov chains with event-triggered enriched state},
   year   = {2026},
   version = {0.1.0},
+  doi    = {10.5281/zenodo.24706835},
   url    = {https://github.com/Shadowknight9284/ectbn}
 }
 ```
+
+The DOI above is for version 0.1.0; [10.5281/zenodo.24706834](https://doi.org/10.5281/zenodo.24706834) always resolves to the latest version.
 
 ## Acknowledgments
 

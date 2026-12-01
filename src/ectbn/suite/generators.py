@@ -1,6 +1,5 @@
 """
-Graph families, component generators, coupling tensors, and null-edge
-candidates for the simulation suite.
+Graph families, component generators, coupling tensors, and null-edge candidates for the suite.
 
 Families span easy to hard identifiability:
   random_dag : parents drawn uniformly from earlier nodes (rarely co-active)

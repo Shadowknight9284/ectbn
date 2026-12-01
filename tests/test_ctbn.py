@@ -165,7 +165,7 @@ def _lumped_rates(Q, states):
     Q = Q.toarray()
     blocks = [tuple(x[1] for x in s) for s in states]
     out = {}
-    for i, s in enumerate(states):
+    for i, _s in enumerate(states):
         for j, b in enumerate(blocks):
             if blocks[i] != b and Q[i, j] != 0.0:
                 out[(i, b)] = out.get((i, b), 0.0) + Q[i, j]
@@ -184,7 +184,7 @@ def test_history_free_network_reduces_exactly_to_its_ctbn():
     # Lumpability: from every enriched state, the total rate into each
     # current-state block equals the CTBN rate between those current states.
     lumped, blocks = _lumped_rates(Q_enr, states)
-    for i, s in enumerate(states):
+    for i, _s in enumerate(states):
         for b in set(blocks):
             if b == blocks[i]:
                 continue

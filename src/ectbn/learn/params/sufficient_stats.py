@@ -1,16 +1,14 @@
-"""
-Data preparation and log parsing utilities for CTMC parameter estimation.
-"""
+"""Data preparation and log parsing utilities for CTMC parameter estimation."""
 
-from typing import Dict, List, Tuple
+
 from ectbn.model.network import Network
 from ectbn.simulate.trajectory import Trajectory
 
 
 def compute_exposures_and_counts(
     network: Network,
-    trajectories: List[Trajectory]
-) -> Tuple[Dict, Dict]:
+    trajectories: list[Trajectory]
+) -> tuple[dict, dict]:
     """
     Compute exposures and transition counts for all components from trajectories.
 
@@ -55,7 +53,7 @@ def compute_exposures_and_counts(
             states = events[i].states
 
             # For each component, accumulate exposure
-            for cid, comp in network.components.items():
+            for cid, _comp in network.components.items():
                 k = states[cid]
                 # Compute parent activation vector
                 parents = network.parents[cid]

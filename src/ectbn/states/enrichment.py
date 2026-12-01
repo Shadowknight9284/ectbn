@@ -21,13 +21,11 @@ source's current state is a trigger state.
 """
 from __future__ import annotations
 
-from typing import Dict, Optional, Set, Tuple
-
 import numpy as np
 
 
 def broadcast_theta(theta, source_id: str, target_id: str, m_src: int, m_tgt: int,
-                    trigger_states: Set[int]) -> np.ndarray:
+                    trigger_states: set[int]) -> np.ndarray:
     """
     Validate a coupling and return it as a 5-D tensor with zeroed diagonals.
 
@@ -95,10 +93,10 @@ def broadcast_theta(theta, source_id: str, target_id: str, m_src: int, m_tgt: in
 
 
 def resolve_context(src_id: str, target_id: str, src_comp, tgt_comp,
-                    current_states: Dict[str, int],
-                    previous_states: Optional[Dict[str, Optional[int]]] = None,
-                    states_at_last_parent_transition: Optional[Dict[Tuple[str, str], int]] = None,
-                    ) -> Tuple[int, int, int]:
+                    current_states: dict[str, int],
+                    previous_states: dict[str, int | None] | None = None,
+                    states_at_last_parent_transition: dict[tuple[str, str], int] | None = None,
+                    ) -> tuple[int, int, int]:
     """
     Enriched context ``(src_prev, src_curr, tgt_at_event)`` of one edge.
 

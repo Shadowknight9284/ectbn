@@ -1,6 +1,7 @@
 """Tests for Component and Network classes."""
-import pytest
 import numpy as np
+import pytest
+
 from ectbn.model.component import Component
 from ectbn.model.network import Network
 from ectbn.model.validators import validate_generator

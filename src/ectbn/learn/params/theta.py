@@ -21,9 +21,9 @@ configuration with zero events does not by itself mean the MLE fails to
 exist.
 """
 
-import numpy as np
-from typing import Dict, List, Tuple
 import warnings
+
+import numpy as np
 
 #: Standard errors above this mean a Firth fit is numerically degenerate.
 FIRTH_SE_LIMIT = 1e3
@@ -40,7 +40,7 @@ def estimate_theta_single_parent(
     n_0: int, T_0: float,
     n_1: int, T_1: float,
     k: int, l: int,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """
     Closed-form MLE for single-parent theta_{ij}^{kl}.
 
@@ -73,7 +73,7 @@ def estimate_theta_single_parent(
     return theta_hat, se
 
 
-def interaction_pairs(n_parents: int) -> List[Tuple[int, int]]:
+def interaction_pairs(n_parents: int) -> list[tuple[int, int]]:
     """
     Parent-index pairs of the interaction columns, in column order.
 
@@ -93,15 +93,15 @@ def interaction_pairs(n_parents: int) -> List[Tuple[int, int]]:
 
 
 def estimate_theta_multi_parent(
-    counts: Dict[tuple, float],
-    exposures: Dict[tuple, float],
+    counts: dict[tuple, float],
+    exposures: dict[tuple, float],
     n_parents: int,
     k: int,
     l: int,
     regularization: str = 'none',
     lambda_ridge: float = 1.0,
     include_interactions: bool = False,
-) -> Tuple[np.ndarray, np.ndarray, float, float]:
+) -> tuple[np.ndarray, np.ndarray, float, float]:
     """
     Couplings of several parents by Poisson log-linear regression.
 
@@ -164,6 +164,7 @@ def estimate_theta_multi_parent(
     ``2**p`` for binary activations.
     """
     import statsmodels.api as sm
+
     from ectbn.learn.params.separation import check_poisson_mle_existence
 
     pairs = interaction_pairs(n_parents) if include_interactions else []

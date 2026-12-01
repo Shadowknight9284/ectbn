@@ -1,6 +1,7 @@
 """
-Visualizer: build a self-contained HTML report (matplotlib figures embedded
-as PNG) from a sweep's runs.csv / params.csv.
+Visualizer: build a self-contained HTML report from a sweep's runs.csv / params.csv.
+
+Matplotlib figures are embedded as PNG.
 
 Sections
   1. Sweep overview (runs, factors varied, runtime)
@@ -20,6 +21,7 @@ import io
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
@@ -38,7 +40,8 @@ def _png(fig) -> str:
 
 
 def _img(fig, caption):
-    return f'<figure><img src="data:image/png;base64,{_png(fig)}"/><figcaption>{html.escape(caption)}</figcaption></figure>'
+    return (f'<figure><img src="data:image/png;base64,{_png(fig)}"/>'
+            f'<figcaption>{html.escape(caption)}</figcaption></figure>')
 
 
 def _mcse(x):
@@ -65,9 +68,10 @@ def _by_factor(runs, factor, metrics, title, ylabel, refline=None):
 
 
 def _example_network(family, n=30):
+    import networkx as nx
+
     from ectbn.suite.config import RunSpec
     from ectbn.suite.generators import build_network, null_candidates
-    import networkx as nx
     spec = RunSpec(family=family, n_components=n)
     rng = np.random.default_rng(spec.seed)
     net, theta, _ = build_network(spec, rng)
@@ -131,8 +135,9 @@ def build_report(out_dir, title="Simulation suite report") -> Path:
 
     parts.append("<h2>3. Identifiability</h2>")
     for f in varied:
-        parts.append(_img(_by_factor(runs, f, ["share_identified", "share_mle_exists"], f"Identifiability by {f}", "share"),
-                          f"Share of parameters in full-rank designs, and share where the plain MLE exists, by {f}."))
+        fig = _by_factor(runs, f, ["share_identified", "share_mle_exists"], f"Identifiability by {f}", "share")
+        caption = f"Share of parameters in full-rank designs, and share where the plain MLE exists, by {f}."
+        parts.append(_img(fig, caption))
     if len(varied) >= 2:
         f1, f2 = varied[0], varied[1]
         piv = runs.pivot_table(index=f1, columns=f2, values="share_identified", aggfunc="mean")
@@ -182,7 +187,8 @@ def build_report(out_dir, title="Simulation suite report") -> Path:
     parts.append(runs[cols].round(3).to_html(index=False, classes="tbl"))
 
     css = """<style>
-    body{font-family:system-ui,sans-serif;max-width:1100px;margin:24px auto;padding:0 16px;color:#0f172a;background:#fff}
+    body{font-family:system-ui,sans-serif;max-width:1100px;margin:24px auto;padding:0 16px;
+         color:#0f172a;background:#fff}
     h1{font-size:1.6rem} h2{margin-top:2rem;border-bottom:1px solid #e2e8f0;padding-bottom:4px}
     figure{display:inline-block;margin:8px;vertical-align:top;max-width:100%}
     figure img{max-width:100%} figcaption{font-size:.8rem;color:#475569;max-width:520px}

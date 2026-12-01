@@ -8,8 +8,9 @@ Responsibilities:
   - Export parameters for serialization
 """
 
+
 import numpy as np
-from typing import Dict, Tuple, Optional, List
+
 from ectbn.model.component import Component
 from ectbn.states.enrichment import broadcast_theta, resolve_context
 
@@ -36,13 +37,11 @@ class Network:
     """
 
     def __init__(self):
-        """
-        Create an empty network; add components and edges afterwards.
-        """
-        self.components: Dict[str, Component] = {}
-        self.edges: Dict[Tuple[str, str], np.ndarray] = {}
-        self.parents: Dict[str, List[str]] = {}
-        self.children: Dict[str, List[str]] = {}
+        """Create an empty network; add components and edges afterwards."""
+        self.components: dict[str, Component] = {}
+        self.edges: dict[tuple[str, str], np.ndarray] = {}
+        self.parents: dict[str, list[str]] = {}
+        self.children: dict[str, list[str]] = {}
 
     def add_component(self, component: Component) -> None:
         """
@@ -123,9 +122,9 @@ class Network:
         self.children[source_id].append(target_id)
 
     def get_effective_rate(self, target_id: str, k: int, l: int,
-                           current_states: Dict[str, int],
-                           previous_states: Optional[Dict[str, Optional[int]]] = None,
-                           states_at_last_parent_transition: Optional[Dict[Tuple[str, str], int]] = None,
+                           current_states: dict[str, int],
+                           previous_states: dict[str, int | None] | None = None,
+                           states_at_last_parent_transition: dict[tuple[str, str], int] | None = None,
                            t: float = 0.0) -> float:
         """
         Compute the effective transition rate for target_id: k → l.
@@ -164,7 +163,7 @@ class Network:
         Theta = 0.0
         for src_id in self.parents[target_id]:
             src_comp = self.components[src_id]
-            
+
             src_prev, src_curr, tgt_at_event = resolve_context(
                 src_id, target_id, src_comp, comp, current_states,
                 previous_states, states_at_last_parent_transition,
@@ -179,10 +178,10 @@ class Network:
 
         return lambda_base * np.exp(Theta)
 
-    def get_all_effective_rates(self, current_states: Dict[str, int],
-                                previous_states: Optional[Dict[str, Optional[int]]] = None,
-                                states_at_last_parent_transition: Optional[Dict[Tuple[str, str], int]] = None,
-                                t: float = 0.0) -> Dict:
+    def get_all_effective_rates(self, current_states: dict[str, int],
+                                previous_states: dict[str, int | None] | None = None,
+                                states_at_last_parent_transition: dict[tuple[str, str], int] | None = None,
+                                t: float = 0.0) -> dict:
         """
         All non-zero effective transition rates in a given joint state.
 
@@ -221,7 +220,7 @@ class Network:
         for comp in self.components.values():
             comp.reset()
 
-    def get_current_states(self) -> Dict[str, int]:
+    def get_current_states(self) -> dict[str, int]:
         """
         Snapshot of every component's current state.
 

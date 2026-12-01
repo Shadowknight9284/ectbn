@@ -1,6 +1,7 @@
 """Shared fixtures for all tests."""
-import pytest
 import numpy as np
+import pytest
+
 from ectbn.model.component import Component
 from ectbn.model.network import Network
 

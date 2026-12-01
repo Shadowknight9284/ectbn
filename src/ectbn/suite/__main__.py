@@ -1,6 +1,4 @@
-"""
-Command-line entry point: ``python -m ectbn.suite run|report``.
-"""
+"""Command-line entry point: ``python -m ectbn.suite run|report``."""
 import argparse
 import json
 

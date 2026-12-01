@@ -16,7 +16,6 @@ CTBN CIM for that parent.
 from __future__ import annotations
 
 from itertools import product
-from typing import Dict, Tuple
 
 import numpy as np
 
@@ -43,7 +42,7 @@ def is_history_free(network) -> bool:
     return True
 
 
-def to_cims(network) -> Dict[str, Dict[Tuple[int, ...], np.ndarray]]:
+def to_cims(network) -> dict[str, dict[tuple[int, ...], np.ndarray]]:
     """
     Conditional intensity matrices of a history-free, time-homogeneous network.
 
@@ -77,7 +76,7 @@ def to_cims(network) -> Dict[str, Dict[Tuple[int, ...], np.ndarray]]:
         if comp.Q_schedule:
             raise ValueError(f"Component {cid!r} has a time-varying generator; not a CTBN.")
 
-    cims: Dict[str, Dict[Tuple[int, ...], np.ndarray]] = {}
+    cims: dict[str, dict[tuple[int, ...], np.ndarray]] = {}
     for cid, comp in network.components.items():
         parents = network.parents[cid]
         m = comp.n_states

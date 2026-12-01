@@ -3,16 +3,16 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from ectbn.io.event_log import (
+    estimate_Q_from_events,
+    infer_network_topology,
+    reconstruct_enriched_trajectory,
+    trajectory_to_event_log,
+)
+from ectbn.learn.params.sufficient_stats import compute_exposures_and_counts
 from ectbn.model.component import Component
 from ectbn.model.network import Network
 from ectbn.simulate.gillespie import simulate_gillespie
-from ectbn.learn.params.sufficient_stats import compute_exposures_and_counts
-from ectbn.io.event_log import (
-    trajectory_to_event_log,
-    reconstruct_enriched_trajectory,
-    infer_network_topology,
-    estimate_Q_from_events,
-)
 
 
 def _build_dependent_network():
