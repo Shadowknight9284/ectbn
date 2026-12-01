@@ -15,6 +15,7 @@ authors:
 license: BSD-3-Clause
 version: "0.1.0"
 date-released: "2026-11-30"
+doi: "10.5281/zenodo.24706834"
 repository-code: "https://github.com/Shadowknight9284/ectbn"
 keywords:
   - continuous-time Markov chain
