@@ -1,15 +1,16 @@
 """Tests for parameter estimation correctness."""
-import pytest
 import numpy as np
 import pandas as pd
-from ectbn.learn.params.q import estimate_Q_mle, estimate_Q_bayesian
+import pytest
+
+from ectbn.learn.params.bayesian import estimate_theta_hierarchical_mcmc, estimate_theta_map
+from ectbn.learn.params.q import estimate_Q_bayesian, estimate_Q_mle
+from ectbn.learn.params.separation import check_separation_multi, check_separation_single
 from ectbn.learn.params.theta import (
-    estimate_theta_single_parent,
     estimate_theta_multi_parent,
+    estimate_theta_single_parent,
     interaction_pairs,
 )
-from ectbn.learn.params.bayesian import estimate_theta_map, estimate_theta_hierarchical_mcmc
-from ectbn.learn.params.separation import check_separation_single, check_separation_multi
 
 
 def test_mle_q_recovers_true_rate():
@@ -340,6 +341,7 @@ def test_poisson_mle_existence_detects_true_separation():
 
 def test_theta_map_finite_when_n1_is_zero():
     import warnings
+
     from scipy.optimize import minimize_scalar
     n_0, T_0, n_1, T_1 = 50, 500.0, 0, 50.0
     with warnings.catch_warnings():
@@ -366,6 +368,7 @@ _FIRTH_BAD_T = np.array([6568.0736753352385, 37.83611676726244, 20.0021697978381
 
 def test_firth_matches_exact_solution_on_saturated_separated_design():
     import warnings
+
     from ectbn.learn.params.theta import _firth_poisson
     with warnings.catch_warnings():
         warnings.simplefilter("error")
@@ -386,6 +389,7 @@ def test_firth_warns_on_rank_deficient_design():
 
 def test_firth_does_not_warn_on_a_well_behaved_separated_fit():
     import warnings
+
     from ectbn.learn.params.theta import _firth_poisson
     X = np.array([[1, 0, 0], [1, 1, 0], [1, 0, 1], [1, 1, 1]], float)
     y = np.array([40.0, 0.0, 30.0, 0.0])

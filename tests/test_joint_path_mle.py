@@ -3,15 +3,15 @@ conditioning), estimation/joint_path_mle.py."""
 import numpy as np
 import pytest
 
+from ectbn.learn.params.joint_path import (
+    fit_joint_theta_mle,
+    joint_path_log_likelihood,
+)
+from ectbn.learn.params.sufficient_stats import compute_exposures_and_counts
+from ectbn.learn.params.theta import estimate_theta_single_parent
 from ectbn.model.component import Component
 from ectbn.model.network import Network
 from ectbn.simulate.gillespie import simulate_gillespie
-from ectbn.learn.params.sufficient_stats import compute_exposures_and_counts
-from ectbn.learn.params.theta import estimate_theta_single_parent
-from ectbn.learn.params.joint_path import (
-    joint_path_log_likelihood,
-    fit_joint_theta_mle,
-)
 
 
 def _build_unidirectional_network(lam=0.05, mu=1.0, theta=0.5):

@@ -1,10 +1,11 @@
 """Tests for simulation correctness."""
-import pytest
 import numpy as np
-from ectbn.simulate.gillespie import simulate_gillespie
-from ectbn.model.validators import steady_state_availability_2state
+import pytest
+
 from ectbn.model.component import Component
 from ectbn.model.network import Network
+from ectbn.model.validators import steady_state_availability_2state
+from ectbn.simulate.gillespie import simulate_gillespie
 
 
 def test_single_component_availability(simple_2state_component):
@@ -67,8 +68,8 @@ def test_5d_tensor_rate_updates():
     Verify that a transition in G1 dynamically updates target T1's rate matrix
     based on G1's prev/curr state and T1's state at the moment of transition.
     """
-    from ectbn.model.network import Network
     from ectbn.model.component import Component
+    from ectbn.model.network import Network
 
     # Define G1: fail rate = 0.1, repair rate = 1.0
     Q_g1 = np.array([[-0.1, 0.1], [1.0, -1.0]])
@@ -96,7 +97,7 @@ def test_5d_tensor_rate_updates():
 
     # Let's inspect the events to verify enriched state tracking
     assert len(traj.events) > 1
-    
+
     # Verify that the initial event has correctly initialized enriched state fields
     init_ev = traj.events[0]
     assert init_ev.previous_states == {'G1': None, 'T1': None}
@@ -126,7 +127,7 @@ def _naive_simulate_gillespie(network, T_max, warmup=0.0, s0=None, seed=None, ma
     into the incremental cache would have to also be introduced here,
     independently, to go undetected.
     """
-    from ectbn.simulate.trajectory import Trajectory, Event
+    from ectbn.simulate.trajectory import Event, Trajectory
 
     if not (0.0 <= warmup < T_max):
         raise ValueError("warmup must satisfy 0 <= warmup < T_max")

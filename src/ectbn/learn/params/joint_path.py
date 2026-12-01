@@ -37,16 +37,17 @@ Only a single scalar ``theta[k, l]`` per edge is fitted, applied wherever a
 state, any child context), not independent entries of a 5-D tensor.
 """
 
-from typing import List, Optional, Sequence, Tuple
+from collections.abc import Sequence
 
 import numpy as np
 
 
 def _set_scalar_theta(network, src: str, tgt: str, k: int, l: int, value: float) -> None:
     """
-    Set the scalar theta[k, l] weight on edge (src, tgt), reproducing
-    Network.add_dependency's 2D-to-5D broadcast for this specific (k, l)
-    pair: `value` applies at every (source_prev, source_curr) pair with
+    Set the scalar theta[k, l] weight on edge (src, tgt).
+
+    This reproduces Network.add_dependency's 2D-to-5D broadcast for this
+    specific (k, l) pair: `value` applies at every (source_prev, source_curr) pair with
     source_curr in the source's trigger_states, for every target
     enriched-context state - the same "current-state-only" coupling
     semantics a 2D theta input encodes.
@@ -66,7 +67,7 @@ def joint_path_log_likelihood(
     network,
     trajectory,
     theta_values: Sequence[float],
-    edges: List[Tuple[str, str]],
+    edges: list[tuple[str, str]],
     k: int = 0,
     l: int = 1,
 ) -> float:
@@ -142,11 +143,11 @@ def joint_path_log_likelihood(
 def fit_joint_theta_mle(
     network,
     trajectory,
-    edges: List[Tuple[str, str]],
+    edges: list[tuple[str, str]],
     k: int = 0,
     l: int = 1,
-    initial_theta: Optional[np.ndarray] = None,
-) -> Tuple[np.ndarray, np.ndarray]:
+    initial_theta: np.ndarray | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
     """
     Maximize the exact path likelihood over the couplings of chosen edges.
 

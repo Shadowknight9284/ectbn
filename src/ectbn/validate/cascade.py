@@ -7,17 +7,17 @@ Validation metrics:
 3. Cascade size distribution: simulated vs. observed histogram
 """
 
+
 import numpy as np
 from scipy import stats
-from typing import List, Dict
 
 
 def validate_cascade_frequency(
-    observed_cascades: List[dict],
-    simulated_cascades: List[dict],
+    observed_cascades: list[dict],
+    simulated_cascades: list[dict],
     T_obs: float,
     T_sim: float,
-) -> Dict:
+) -> dict:
     """
     Compare cascade frequencies between observed and simulated data.
 
@@ -51,7 +51,7 @@ def validate_cascade_frequency(
 def ks_test_cascade_delays(
     observed_delays: np.ndarray,
     simulated_delays: np.ndarray,
-) -> Dict:
+) -> dict:
     """
     Two-sample Kolmogorov-Smirnov test on cascade-delay distributions.
 

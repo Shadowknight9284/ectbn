@@ -1,6 +1,8 @@
 """
-One suite run: build -> simulate -> sufficient statistics over candidate
-parents (true + null) -> fit each (child, degradation step) -> parameter rows.
+One suite run: build, simulate, compute statistics, fit, and return parameter rows.
+
+The statistics cover all candidate parents (true and null); each
+(child, degradation step) is fitted separately.
 
 Estimation per (child, step k -> k+1) uses the current-state Poisson
 log-linear model with an intercept. Before fitting, it checks
@@ -23,9 +25,9 @@ import pandas as pd
 
 from ectbn.learn.params.separation import check_poisson_mle_existence
 from ectbn.learn.params.theta import _firth_poisson
+from ectbn.simulate.gillespie import simulate_gillespie
 from ectbn.suite.config import RunSpec
 from ectbn.suite.generators import build_network, null_candidates
-from ectbn.simulate.gillespie import simulate_gillespie
 
 
 def candidate_stats(net, traj, candidates):
@@ -59,7 +61,7 @@ def candidate_stats(net, traj, candidates):
     top = {c: max(range(net.components[c].Q.shape[0])) for c in ids}
     rev = defaultdict(list)                    # j -> components that list j as a candidate
     for c, cands in candidates.items():
-        for i, j in enumerate(cands):
+        for _i, j in enumerate(cands):
             rev[j].append(c)
     ev = traj.events
     state = dict(ev[0].states)

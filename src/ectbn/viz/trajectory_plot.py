@@ -1,17 +1,21 @@
 """
-Figure 2: Step plot of a single simulated trajectory.
-Each component shown as a separate row with state vs. time.
+Step plot of a single simulated trajectory.
+
+Each component is shown as a separate row with state vs. time. Failed periods
+are shaded dark gray and working periods left white, so the figure stays
+readable when printed in black and white.
 """
-import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
 from pathlib import Path
-from typing import Optional
+
+import matplotlib.patches as mpatches
+import matplotlib.pyplot as plt
+
 from ectbn.simulate.trajectory import Trajectory
 
 
 def plot_trajectory(
     traj: Trajectory,
-    save_path: Optional[Path] = None,
+    save_path: Path | None = None,
     figsize: tuple = (14, 8),
 ) -> None:
     """
@@ -38,7 +42,7 @@ def plot_trajectory(
     if n_comp == 1:
         axes = [axes]
 
-    colors = {0: '#2196F3', 1: '#F44336'}
+    colors = {0: 'white', 1: '0.35'}
 
     for ax, cid in zip(axes, comp_ids):
         times = df['time'].values
@@ -46,9 +50,9 @@ def plot_trajectory(
 
         # Step plot
         for i in range(len(times) - 1):
-            color = colors.get(states[i], '#888888')
+            color = colors.get(states[i], '0.7')
             ax.fill_between([times[i], times[i+1]], 0, 1,
-                             color=color, alpha=0.7, step='post')
+                             color=color, linewidth=0, step='post')
             ax.step([times[i], times[i+1]], [states[i], states[i]],
                     where='post', color='black', linewidth=1.5)
 
@@ -59,13 +63,11 @@ def plot_trajectory(
         ax.grid(axis='x', alpha=0.3)
 
     axes[-1].set_xlabel('Time (days)', fontsize=11)
-    fig.suptitle('Figure 3: Simulated System Trajectory\n'
-                 '(Single realization, dependent CTMC model)',
-                 fontsize=12, fontweight='bold')
+    fig.suptitle('Simulated trajectory (one realization)', fontsize=12)
 
-    blue_patch = mpatches.Patch(color='#2196F3', alpha=0.7, label='Working (state 0)')
-    red_patch = mpatches.Patch(color='#F44336', alpha=0.7, label='Failed (state 1)')
-    fig.legend(handles=[blue_patch, red_patch], loc='upper right', fontsize=9)
+    working_patch = mpatches.Patch(facecolor='white', edgecolor='black', label='Working (state 0)')
+    failed_patch = mpatches.Patch(facecolor='0.35', edgecolor='black', label='Failed (state 1)')
+    fig.legend(handles=[working_patch, failed_patch], loc='upper right', fontsize=9)
 
     plt.tight_layout()
     if save_path:

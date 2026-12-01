@@ -76,7 +76,7 @@ def proportional_hazards_test(
     def neg_log_lik(params):
         theta, gamma = params
         t = event_times_affected - event_times_affected[0]
-        
+
         # Exact Poisson process log-likelihood:
         # log_lik = sum_i (theta + gamma * t_i) - lambda_0_hat * exp(theta) * integral_0_T1(exp(gamma * t))
         if abs(gamma) < 1e-8:
@@ -90,14 +90,14 @@ def proportional_hazards_test(
                 integral = -1.0 / gamma
             else:
                 integral = (np.exp(gT) - 1.0) / gamma
-                
+
         log_lik = n_1 * theta + gamma * np.sum(t) - lambda_0_hat * np.exp(theta) * integral
         return -log_lik
 
     # Bound gamma during optimization to ensure numerical stability
     bounds = [(None, None), (-10.0 / T_1, 10.0 / T_1)]
     result = minimize(neg_log_lik, [theta_null, 0.0], method='L-BFGS-B', bounds=bounds)
-    
+
     ll_alt = -result.fun
     gamma_hat = result.x[1]
 

@@ -17,10 +17,10 @@ suite         YAML-driven simulation sweeps (``pip install ectbn[suite]``).
 
 from ectbn.model.component import Component
 from ectbn.model.network import Network
-from ectbn.model.validators import validate_generator, steady_state_availability_2state
-from ectbn.simulate.gillespie import simulate_gillespie
-from ectbn.simulate.trajectory import Trajectory, Event
+from ectbn.model.validators import steady_state_availability_2state, validate_generator
 from ectbn.simulate.batch import run_batch
+from ectbn.simulate.gillespie import simulate_gillespie
+from ectbn.simulate.trajectory import Event, Trajectory
 
 __version__ = "0.1.0"
 

@@ -28,14 +28,14 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-from ectbn.model.component import Component  # noqa: E402
-from ectbn.model.network import Network  # noqa: E402
-from ectbn.learn.params.sufficient_stats import compute_exposures_and_counts  # noqa: E402
 from ectbn.learn.params.enriched import (  # noqa: E402
     compute_exposures_and_counts_by_prev_state,
     estimate_theta_by_previous_state,
 )
+from ectbn.learn.params.sufficient_stats import compute_exposures_and_counts  # noqa: E402
 from ectbn.learn.params.theta import estimate_theta_single_parent  # noqa: E402
+from ectbn.model.component import Component  # noqa: E402
+from ectbn.model.network import Network  # noqa: E402
 from ectbn.simulate.gillespie import simulate_gillespie  # noqa: E402
 
 SEED = 303
