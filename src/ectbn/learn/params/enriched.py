@@ -20,19 +20,18 @@ returns a single pooled value that matches neither; see
 ``scripts/reproduce_figure.py`` for an example.
 """
 
-from typing import Dict, List, Optional, Tuple
 
+from ectbn.learn.params.theta import estimate_theta_single_parent
 from ectbn.model.network import Network
 from ectbn.simulate.trajectory import Trajectory
-from ectbn.learn.params.theta import estimate_theta_single_parent
 
 
 def compute_exposures_and_counts_by_prev_state(
     network: Network,
-    trajectories: List[Trajectory],
+    trajectories: list[Trajectory],
     source_id: str,
     target_id: str,
-) -> Tuple[Dict[Tuple[int, Optional[int], int], float], Dict[Tuple[int, int, Optional[int], int], int]]:
+) -> tuple[dict[tuple[int, int | None, int], float], dict[tuple[int, int, int | None, int], int]]:
     """
     Exposures and counts for one edge, split by the parent's previous state.
 
@@ -68,8 +67,8 @@ def compute_exposures_and_counts_by_prev_state(
         raise ValueError(f"No edge ({source_id!r} -> {target_id!r}) in network.")
     src_comp = network.components[source_id]
 
-    exposures: Dict[Tuple[int, Optional[int], int], float] = {}
-    counts: Dict[Tuple[int, int, Optional[int], int], int] = {}
+    exposures: dict[tuple[int, int | None, int], float] = {}
+    counts: dict[tuple[int, int, int | None, int], int] = {}
 
     for traj in trajectories:
         events = traj.events
@@ -106,12 +105,12 @@ def compute_exposures_and_counts_by_prev_state(
 
 
 def estimate_theta_by_previous_state(
-    exposures: Dict[Tuple[int, Optional[int], int], float],
-    counts: Dict[Tuple[int, int, Optional[int], int], int],
+    exposures: dict[tuple[int, int | None, int], float],
+    counts: dict[tuple[int, int, int | None, int], int],
     k: int,
     l: int,
-    src_prev_values: List[int],
-) -> Dict[int, Tuple[float, float]]:
+    src_prev_values: list[int],
+) -> dict[int, tuple[float, float]]:
     """
     Closed-form single-parent coupling within each previous-state stratum.
 
@@ -136,7 +135,7 @@ def estimate_theta_by_previous_state(
         requested stratum has no exposure or no events in either regime. It is
         raised rather than skipped so a missing stratum is never silent.
     """
-    results: Dict[int, Tuple[float, float]] = {}
+    results: dict[int, tuple[float, float]] = {}
     for src_prev in src_prev_values:
         T_0 = exposures.get((k, src_prev, 0), 0.0)
         T_1 = exposures.get((k, src_prev, 1), 0.0)
@@ -149,13 +148,12 @@ def estimate_theta_by_previous_state(
 
 def compute_exposures_and_counts_by_tgt_at_event(
     network: Network,
-    trajectories: List[Trajectory],
+    trajectories: list[Trajectory],
     source_id: str,
     target_id: str,
-) -> Tuple[Dict[Tuple[int, Optional[int], int], float], Dict[Tuple[int, int, Optional[int], int], int]]:
+) -> tuple[dict[tuple[int, int | None, int], float], dict[tuple[int, int, int | None, int], int]]:
     """
-    Exposures and counts for one edge, split by the child's state at the
-    parent's last transition.
+    Exposures and counts for one edge, split by the child's state at the parent's last transition.
 
     The counterpart of :func:`compute_exposures_and_counts_by_prev_state`,
     along the other enrichment axis.
@@ -187,8 +185,8 @@ def compute_exposures_and_counts_by_tgt_at_event(
         raise ValueError(f"No edge ({source_id!r} -> {target_id!r}) in network.")
     src_comp = network.components[source_id]
 
-    exposures: Dict[Tuple[int, Optional[int], int], float] = {}
-    counts: Dict[Tuple[int, int, Optional[int], int], int] = {}
+    exposures: dict[tuple[int, int | None, int], float] = {}
+    counts: dict[tuple[int, int, int | None, int], int] = {}
 
     for traj in trajectories:
         events = traj.events
@@ -225,16 +223,17 @@ def compute_exposures_and_counts_by_tgt_at_event(
 
 
 def estimate_theta_by_tgt_at_event(
-    exposures: Dict[Tuple[int, Optional[int], int], float],
-    counts: Dict[Tuple[int, int, Optional[int], int], int],
+    exposures: dict[tuple[int, int | None, int], float],
+    counts: dict[tuple[int, int, int | None, int], int],
     k: int,
     l: int,
-    tgt_at_event_values: List[int],
-) -> Dict[int, Tuple[float, float]]:
+    tgt_at_event_values: list[int],
+) -> dict[int, tuple[float, float]]:
     """
-    Fit a separate closed-form single-parent theta for each value of the
-    target's own state at the source's last transition, using only that
-    stratum's data. The counterpart to estimate_theta_by_previous_state.
+    Fit a closed-form single-parent theta per value of the target's state at the source's last transition.
+
+    Each fit uses only that stratum's data. The counterpart to
+    estimate_theta_by_previous_state.
 
     Parameters
     ----------
@@ -251,7 +250,7 @@ def estimate_theta_by_tgt_at_event(
     -------
     dict { tgt_at_event_value: (theta_hat, se) }
     """
-    results: Dict[int, Tuple[float, float]] = {}
+    results: dict[int, tuple[float, float]] = {}
     for tgt_at_event in tgt_at_event_values:
         T_0 = exposures.get((k, tgt_at_event, 0), 0.0)
         T_1 = exposures.get((k, tgt_at_event, 1), 0.0)

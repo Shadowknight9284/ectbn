@@ -7,22 +7,21 @@ These are smoke tests that verify:
   - Output files are created at the specified save paths
 """
 
-import pytest
-import numpy as np
-
 import matplotlib
+import numpy as np
+import pytest
+
 matplotlib.use("Agg")  # must be set before any pyplot import
 
 from ectbn.model.component import Component
 from ectbn.model.network import Network
 from ectbn.simulate.gillespie import simulate_gillespie
 from ectbn.viz.dynamic_plots import (
-    plot_simulation_animation,
-    plot_rate_matrix_evolution,
     plot_rate_matrix_configurations,
+    plot_rate_matrix_evolution,
+    plot_simulation_animation,
 )
 from ectbn.viz.network_plot import plot_network
-
 
 # ---------------------------------------------------------------------------
 # Fixtures

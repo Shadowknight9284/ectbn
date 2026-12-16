@@ -33,9 +33,9 @@ This avoids overflow for any finite theta without clamping the model.
 import warnings
 
 import numpy as np
-from typing import Dict, List, Optional
+
 from ectbn.model.network import Network
-from ectbn.simulate.trajectory import Trajectory, Event
+from ectbn.simulate.trajectory import Event, Trajectory
 
 
 class SimulationTruncatedWarning(RuntimeWarning):
@@ -55,7 +55,8 @@ def _sample_holding_time(log_total_rate: float, rng: np.random.Generator) -> flo
 
 def _select_transition(log_rates: np.ndarray, rng: np.random.Generator) -> int:
     """
-    Select index proportional to rates using Gumbel-max trick (log-space).
+    Select an index with probability proportional to its rate (Gumbel-max, log space).
+
     Equivalent to multinomial sampling but numerically stable for extreme rates.
     """
     gumbels = rng.gumbel(size=len(log_rates))
@@ -65,13 +66,12 @@ def _select_transition(log_rates: np.ndarray, rng: np.random.Generator) -> int:
 def _compute_rates_for_component(
     cid: str,
     comp,
-    current_states: Dict[str, int],
+    current_states: dict[str, int],
     network: Network,
     t: float = 0.0,
-) -> Dict[tuple, float]:
+) -> dict[tuple, float]:
     """
-    Compute log-rate entries for every non-zero outgoing transition of a
-    single component, given the current joint (enriched) state.
+    Compute log rates of a component's non-zero outgoing transitions in the current (enriched) state.
 
     A component's rate depends only on its own state/Q and its *direct*
     parents' enriched context — never on grandparents or siblings — so
@@ -117,13 +117,12 @@ def simulate_gillespie(
     network: Network,
     T_max: float,
     warmup: float = 0.0,
-    s0: Optional[Dict[str, int]] = None,
-    seed: Optional[int] = None,
+    s0: dict[str, int] | None = None,
+    seed: int | None = None,
     max_events: int = 10_000_000,
 ) -> Trajectory:
     """
-    Simulate one realization of the coupled CTMC network using the
-    Gillespie Direct Method with log-space rate computation.
+    Simulate one realization of the network by the Gillespie direct method, in log space.
 
     Parameters
     ----------
@@ -210,7 +209,7 @@ def simulate_gillespie(
             comp.state_at_last_parent_transition[src_id] = comp.current_state
             states_at_last_parent_transition[(src_id, cid)] = comp.current_state
 
-    events: List[Event] = []
+    events: list[Event] = []
 
     # Record initial state with enriched info
     events.append(Event(
@@ -230,7 +229,7 @@ def simulate_gillespie(
     # constant, so within each [boundary, next_boundary) interval the
     # process is exactly the time-homogeneous case above - only the
     # points where a boundary is crossed need special handling.
-    schedule_boundaries: List[float] = sorted({
+    schedule_boundaries: list[float] = sorted({
         t_start
         for comp in network.components.values()
         if comp.Q_schedule
@@ -243,7 +242,7 @@ def simulate_gillespie(
     # context (see _compute_rates_for_component), so after a firing only the
     # fired component and its direct children ever need recomputing - every
     # other component's cached entry is reused unchanged.
-    component_rate_cache: Dict[str, Dict[tuple, float]] = {
+    component_rate_cache: dict[str, dict[tuple, float]] = {
         cid: _compute_rates_for_component(cid, comp, current_states, network, t)
         for cid, comp in network.components.items()
     }
@@ -255,7 +254,7 @@ def simulate_gillespie(
         # identical to recomputing every rate from scratch each event -
         # only the (expensive) per-component recomputation is skipped for
         # unaffected components, not the (cheap) flatten/select step.
-        log_rate_table: Dict[tuple, float] = {}
+        log_rate_table: dict[tuple, float] = {}
         for cid in network.components:
             log_rate_table.update(component_rate_cache[cid])
 
@@ -302,7 +301,7 @@ def simulate_gillespie(
         # Step 5: Update state
         previous_states[fired_comp] = from_state
         current_states[fired_comp] = to_state
-        
+
         network.components[fired_comp].previous_state = from_state
         network.components[fired_comp].current_state = to_state
 

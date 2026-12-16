@@ -1,21 +1,24 @@
 """
-Figure 1: Directed graph of the component network.
-Uses NetworkX + Matplotlib. Nodes colored by type, edges labeled with theta values.
+Directed graph of the component network (NetworkX + Matplotlib).
+
+Black on white, so the figure stays readable when printed in black and white.
+Edges are labelled with theta values.
 """
 import matplotlib.pyplot as plt
+
 try:
     import networkx as nx
-except ImportError:
-    raise ImportError("pip install networkx")
+except ImportError as err:
+    raise ImportError("networkx is required for plot_network. Install with: pip install networkx") from err
 
 from pathlib import Path
-from typing import Optional
+
 from ectbn.model.network import Network
 
 
 def plot_network(
     network: Network,
-    save_path: Optional[Path] = None,
+    save_path: Path | None = None,
     figsize: tuple = (10, 7),
 ) -> None:
     """
@@ -60,18 +63,18 @@ def plot_network(
     pos = nx.spring_layout(G, seed=42)
 
     nx.draw_networkx_nodes(G, pos, ax=ax, node_size=1500,
-                           node_color='#4472C4', alpha=0.9)
+                           node_color='white', edgecolors='black', linewidths=1.5)
     nx.draw_networkx_labels(G, pos, ax=ax,
-                            font_color='white', font_weight='bold', font_size=11)
-    nx.draw_networkx_edges(G, pos, ax=ax, edge_color='#333333',
-                           arrows=True, arrowsize=25,
+                            font_color='black', font_weight='bold', font_size=11)
+    nx.draw_networkx_edges(G, pos, ax=ax, edge_color='black',
+                           arrows=True, arrowsize=25, arrowstyle='-|>', node_size=1500,
                            connectionstyle='arc3,rad=0.1', width=2)
     edge_labels = nx.get_edge_attributes(G, 'label')
     nx.draw_networkx_edge_labels(G, pos, edge_labels, ax=ax, font_size=9)
 
-    ax.set_title('Figure 1: Dependency Graph G=(V,E)\n'
-                 'Node labels: component ID | Edge labels: θ[0,1] value',
-                 fontsize=12, fontweight='bold')
+    ax.set_title('Dependency graph\n'
+                 'Node labels: component ID | Edge labels: θ for the 0 → 1 transition',
+                 fontsize=12)
     ax.axis('off')
     plt.tight_layout()
 

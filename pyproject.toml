@@ -69,16 +69,25 @@ testpaths = ["tests"]
 addopts = "-v --tb=short"
 
 [tool.ruff]
-line-length = 100
+line-length = 120
 target-version = "py310"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-# Errors only (pinned so new ruff releases do not change what CI enforces).
+# Errors, style, import order, bugbear, modern syntax and numpydoc docstrings.
+# CI pins the ruff version, so new releases do not change what it enforces.
 # E741 is ignored because `l` is the standard name for a destination state
-# (k -> l); E702 (several statements on one line) is a style choice.
-select = ["E4", "E7", "E9", "F"]
-ignore = ["E741", "E702"]
+# (k -> l); E702 (several statements on one line) is a style choice; B905
+# (zip without strict=) would change runtime behaviour, so it is left to review.
+select = ["E", "W", "F", "I", "B", "UP", "D"]
+ignore = ["E741", "E702", "B905"]
+
+[tool.ruff.lint.per-file-ignores]
+# Docstring rules apply to the library only.
+"tests/**" = ["D"]
+"examples/**" = ["D"]
+"scripts/**" = ["D"]
+"benchmarks/**" = ["D"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"

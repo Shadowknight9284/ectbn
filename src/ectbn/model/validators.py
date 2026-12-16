@@ -1,13 +1,11 @@
-"""
-Validation utilities for generator matrices and network parameters.
-"""
+"""Validation utilities for generator matrices and network parameters."""
+
 
 import numpy as np
-from typing import Optional
 
 
 def validate_generator(Q: np.ndarray,
-                       component_id: Optional[str] = None,
+                       component_id: str | None = None,
                        atol: float = 1e-10) -> None:
     """
     Validate that Q is a proper generator matrix.

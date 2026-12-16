@@ -9,8 +9,8 @@ program. :func:`check_separation_multi` is an older, more conservative
 heuristic kept for compatibility.
 """
 
+
 import numpy as np
-from typing import Tuple
 
 
 def check_separation_single(
@@ -60,8 +60,10 @@ def check_separation_multi(
     n_parents: int,
 ) -> bool:
     """
-    HEURISTIC (superseded by check_poisson_mle_existence, which the estimator
-    now uses). Flags any zero-count configuration with an active parent, which
+    Heuristic separation check, superseded by check_poisson_mle_existence.
+
+    The estimator now uses check_poisson_mle_existence. This one flags any
+    zero-count configuration with an active parent, which
     over-flags: the MLE can exist despite a zero cell. Kept for backward
     compatibility.
 
@@ -112,7 +114,7 @@ def check_separation_multi(
 
 def coactivation_correlation(
     activation_series: dict,
-) -> Tuple[np.ndarray, list]:
+) -> tuple[np.ndarray, list]:
     """
     Compute pairwise Pearson correlation between parent activation indicators.
 

@@ -15,9 +15,9 @@ Standard error (from Poisson counting process):
     SE(Q_hat[k,l]) = sqrt(n_{kl}) / T_k = sqrt(Q_hat[k,l] / T_k)
 """
 
+
 import numpy as np
 import pandas as pd
-from typing import Dict, Tuple
 
 
 def estimate_Q_mle(
@@ -26,7 +26,7 @@ def estimate_Q_mle(
     state_col: str = 'state_before',
     next_state_col: str = 'state_after',
     duration_col: str = 'duration_seconds',
-) -> Tuple[np.ndarray, np.ndarray, Dict]:
+) -> tuple[np.ndarray, np.ndarray, dict]:
     """
     Estimate generator matrix Q from a component's event log via MLE.
 
@@ -98,7 +98,7 @@ def estimate_Q_bayesian(
     prior_alpha: float = 1.0,
     prior_beta: float = 1.0,
     **kwargs,
-) -> Tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray]:
     """
     Posterior-mean estimate of a generator matrix under Gamma priors.
 

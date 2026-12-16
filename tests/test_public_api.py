@@ -5,14 +5,14 @@ from ectbn, without knowing internal submodule paths.
 """
 from ectbn import (
     Component,
-    Network,
-    simulate_gillespie,
-    Trajectory,
     Event,
-    run_batch,
-    validate_generator,
-    steady_state_availability_2state,
+    Network,
+    Trajectory,
     __version__,
+    run_batch,
+    simulate_gillespie,
+    steady_state_availability_2state,
+    validate_generator,
 )
 
 

@@ -11,11 +11,11 @@ The log has one row per transition, with columns ``timestamp``,
 (time since that component's previous transition).
 """
 
-from typing import Dict, Iterable, List, Optional, Set, Tuple
+from collections.abc import Iterable
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from pathlib import Path
 
 
 def load_reliability_events(csv_path: str) -> pd.DataFrame:
@@ -136,9 +136,9 @@ def estimate_Q_from_events(
 
 def infer_network_topology(
     event_df: pd.DataFrame,
-    edges: Iterable[Tuple[str, str]],
-    n_states: Optional[int] = None,
-    trigger_states: Optional[Dict[str, Set[int]]] = None,
+    edges: Iterable[tuple[str, str]],
+    n_states: int | None = None,
+    trigger_states: dict[str, set[int]] | None = None,
     component_col: str = "component_id",
     state_col: str = "state_before",
     next_state_col: str = "state_after",
@@ -204,7 +204,7 @@ def reconstruct_enriched_trajectory(
     component_col: str = "component_id",
     state_col: str = "state_before",
     next_state_col: str = "state_after",
-    T_max: Optional[float] = None,
+    T_max: float | None = None,
 ):
     """
     Turn a multi-component event log into a trajectory.
@@ -251,7 +251,7 @@ def reconstruct_enriched_trajectory(
       time units of exposure in the initial state.
     * Timestamps must be numeric; datetimes are not parsed.
     """
-    from ectbn.simulate.trajectory import Trajectory, Event
+    from ectbn.simulate.trajectory import Event, Trajectory
 
     if event_df.empty:
         raise ValueError("event_df is empty; nothing to reconstruct.")
@@ -262,18 +262,18 @@ def reconstruct_enriched_trajectory(
 
     sorted_df = event_df.sort_values(timestamp_col, kind="stable")
 
-    current_states: Dict[str, int] = {}
+    current_states: dict[str, int] = {}
     for cid in network.components:
         first_row = sorted_df[sorted_df[component_col] == cid].iloc[0]
         current_states[cid] = int(first_row[state_col])
 
-    previous_states: Dict[str, Optional[int]] = {cid: None for cid in network.components}
-    states_at_last_parent_transition: Dict[Tuple[str, str], int] = {}
+    previous_states: dict[str, int | None] = {cid: None for cid in network.components}
+    states_at_last_parent_transition: dict[tuple[str, str], int] = {}
     for cid in network.components:
         for src_id in network.parents[cid]:
             states_at_last_parent_transition[(src_id, cid)] = current_states[cid]
 
-    events: List[Event] = [Event(
+    events: list[Event] = [Event(
         time=0.0,
         states=dict(current_states),
         component=None,

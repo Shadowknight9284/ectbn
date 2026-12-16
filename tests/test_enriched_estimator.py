@@ -10,17 +10,17 @@ intensity matrix does, cannot represent pathway-dependent coupling.
 import numpy as np
 import pytest
 
+from ectbn.learn.params.enriched import (
+    compute_exposures_and_counts_by_prev_state,
+    compute_exposures_and_counts_by_tgt_at_event,
+    estimate_theta_by_previous_state,
+    estimate_theta_by_tgt_at_event,
+)
+from ectbn.learn.params.sufficient_stats import compute_exposures_and_counts
+from ectbn.learn.params.theta import estimate_theta_single_parent
 from ectbn.model.component import Component
 from ectbn.model.network import Network
 from ectbn.simulate.gillespie import simulate_gillespie
-from ectbn.learn.params.sufficient_stats import compute_exposures_and_counts
-from ectbn.learn.params.theta import estimate_theta_single_parent
-from ectbn.learn.params.enriched import (
-    compute_exposures_and_counts_by_prev_state,
-    estimate_theta_by_previous_state,
-    compute_exposures_and_counts_by_tgt_at_event,
-    estimate_theta_by_tgt_at_event,
-)
 
 Q_P = np.array([
     [-0.07, 0.05, 0.02],

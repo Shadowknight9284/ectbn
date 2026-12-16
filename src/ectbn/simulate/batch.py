@@ -10,9 +10,10 @@ Key changes (Round 3):
   - availability computed over [warmup, T_max] only
 """
 
-import numpy as np
 from multiprocessing import Pool
-from typing import Dict, Optional, Tuple, FrozenSet
+
+import numpy as np
+
 from ectbn.model.network import Network
 from ectbn.simulate.gillespie import simulate_gillespie
 
@@ -45,8 +46,8 @@ def run_batch(
     n_workers: int = 4,
     base_seed: int = 42,
     warmup: float = 0.0,
-    valid_edges: Optional[FrozenSet[Tuple[str, str]]] = None,
-) -> Dict:
+    valid_edges: frozenset[tuple[str, str]] | None = None,
+) -> dict:
     """
     Run N independent Monte Carlo replications and aggregate results.
 
@@ -108,7 +109,7 @@ def run_batch(
 
     # Cascade rate per 100 days (model edges only — FIX-M2)
     effective_duration = T_max - warmup  # statistics window [warmup, T_max]
-    cascade_counts: Dict[Tuple[str, str], int] = {}
+    cascade_counts: dict[tuple[str, str], int] = {}
     for r in results:
         for c in r['cascades']:
             key = (c['source_id'], c['target_id'])

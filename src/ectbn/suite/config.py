@@ -66,6 +66,7 @@ class RunSpec:
     base_seed : int
         Seed combined with the run's hash to make its random stream.
     """
+
     family: str = "random_dag"
     n_components: int = 50
     min_states: int = 3
@@ -84,6 +85,7 @@ class RunSpec:
     base_seed: int = 2026
 
     def __post_init__(self):
+        """Check the family, activity level and parameter ranges."""
         if self.family not in FAMILIES:
             raise ValueError(f"family must be one of {FAMILIES}")
         if self.activity not in ACTIVITY:
@@ -155,7 +157,10 @@ def expand_sweep(path_or_dict: Any) -> list[RunSpec]:
             for k, spec in rnd["ranges"].items():
                 if isinstance(spec, list) and len(spec) == 2 and all(isinstance(v, (int, float)) for v in spec):
                     lo, hi = spec
-                    d[k] = int(rng.integers(lo, hi + 1)) if isinstance(lo, int) and isinstance(hi, int) else float(rng.uniform(lo, hi))
+                    if isinstance(lo, int) and isinstance(hi, int):
+                        d[k] = int(rng.integers(lo, hi + 1))
+                    else:
+                        d[k] = float(rng.uniform(lo, hi))
                 else:
                     d[k] = rng.choice(spec).item() if hasattr(rng.choice(spec), "item") else rng.choice(spec)
             combos.append(d)

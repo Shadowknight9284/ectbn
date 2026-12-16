@@ -8,9 +8,9 @@ Functions
 ---------
 plot_simulation_animation
     Frame-by-frame animation of the Gillespie simulation on the network
-    graph. Node colors transition along a gradient from working (blue) to
-    failed (red). Dependency edges glow when a parent enters its trigger
-    state, visualising cascade propagation.
+    graph. Node shading runs from light gray (working) to near black
+    (failed). Dependency edges turn thick and black while the parent is in
+    a trigger state, showing cascade propagation.
 
 plot_rate_matrix_evolution
     Heatmap showing how each component's effective failure rate changes
@@ -21,38 +21,40 @@ plot_rate_matrix_configurations
     distinct parent-state configuration (2^|parents| panels).
 """
 
-import numpy as np
-import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
-import matplotlib.colors as mcolors
-from matplotlib.animation import FuncAnimation, PillowWriter
 from pathlib import Path
-from typing import Optional, List, Tuple
+
+import matplotlib.colors as mcolors
+import matplotlib.patches as mpatches
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.animation import FuncAnimation, PillowWriter
 
 try:
     import networkx as nx
-except ImportError:
+except ImportError as err:
     raise ImportError(
         "networkx is required for dynamic_plots. Install with: pip install networkx"
-    )
+    ) from err
 
 from ectbn.model.network import Network
 from ectbn.simulate.trajectory import Trajectory
 
-
 # ---------------------------------------------------------------------------
 # Colour helpers
 # ---------------------------------------------------------------------------
-_WORKING_COLOR = np.array([0.129, 0.588, 0.953, 1.0])   # #2196F3 (blue)
-_FAILED_COLOR  = np.array([0.957, 0.263, 0.212, 1.0])   # #F44336 (red)
-_EDGE_IDLE     = "#AAAAAA"
-_EDGE_ACTIVE   = "#FF9800"   # bright orange
-_BG_COLOR      = "#1A1A2E"   # dark navy background
-_TEXT_COLOR     = "#EAEAEA"
+# Grayscale throughout, so figures stay readable when printed in black and
+# white: states and edge activity are told apart by lightness and line width.
+_WORKING_COLOR = np.array([0.92, 0.92, 0.92, 1.0])   # light gray
+_FAILED_COLOR  = np.array([0.15, 0.15, 0.15, 1.0])   # near black
+_EDGE_IDLE     = "#BBBBBB"   # thin, light gray
+_EDGE_ACTIVE   = "#000000"   # thick, black
+_BG_COLOR      = "white"
+_PANEL_COLOR   = "white"
+_TEXT_COLOR    = "black"
 
 
 def _state_color(state: int, n_states: int = 2) -> np.ndarray:
-    """Interpolate between working (blue) and failed (red) by state index."""
+    """Interpolate between working (light gray) and failed (near black) by state index."""
     frac = state / max(n_states - 1, 1)
     return (1 - frac) * _WORKING_COLOR + frac * _FAILED_COLOR
 
@@ -66,23 +68,23 @@ def plot_simulation_animation(
     trajectory: Trajectory,
     *,
     t_start: float = 0.0,
-    t_end: Optional[float] = None,
+    t_end: float | None = None,
     fps: int = 15,
     n_frames: int = 300,
-    save_path: Optional[Path] = None,
-    figsize: Tuple[float, float] = (10, 8),
+    save_path: Path | None = None,
+    figsize: tuple[float, float] = (10, 8),
     dpi: int = 100,
     node_size: int = 2200,
     with_heatmap: bool = False,
-    heatmap_cmap: str = "inferno",
-) -> Optional[FuncAnimation]:
+    heatmap_cmap: str = "Greys",
+) -> FuncAnimation | None:
     """
     Animate the Gillespie simulation on the dependency graph.
 
-    Each frame shows the network at a specific time.  Nodes are coloured on
-    a continuous blue→red gradient corresponding to their discrete state
-    (0 = working, 1 = failed).  Dependency edges glow orange when a parent
-    enters its trigger state, highlighting real-time cascade propagation.
+    Each frame shows the network at a specific time.  Nodes are shaded from
+    light gray to near black according to their discrete state
+    (0 = working, highest = failed).  Dependency edges turn thick and black
+    while a parent is in a trigger state, showing cascade propagation.
     A timeline bar at the bottom tracks the current simulation time.
 
     Parameters
@@ -116,7 +118,7 @@ def plot_simulation_animation(
         sweep line marks the current time.
     heatmap_cmap : str
         Matplotlib colourmap for the heatmap (only used when
-        ``with_heatmap=True``).  Default ``"inferno"``.
+        ``with_heatmap=True``).  Default ``"Greys"`` (darker = higher rate).
 
     Returns
     -------
@@ -203,7 +205,7 @@ def plot_simulation_animation(
         [-1.3, 1.3], [bar_y, bar_y], color="#555555", linewidth=3, zorder=1,
     )
     bar_marker, = ax_net.plot(
-        [-1.3], [bar_y], "o", color="#00BCD4", markersize=10, zorder=5,
+        [-1.3], [bar_y], "o", color="black", markersize=10, zorder=5,
     )
     time_text = ax_net.text(
         0.0, bar_y - 0.12, "", ha="center", va="top",
@@ -223,7 +225,7 @@ def plot_simulation_animation(
     ax_net.legend(
         handles=[working_patch, failed_patch, cascade_patch],
         loc="upper right", fontsize=8,
-        facecolor="#2A2A4A", edgecolor="#555555", labelcolor=_TEXT_COLOR,
+        facecolor="white", edgecolor="#555555", labelcolor=_TEXT_COLOR,
     )
 
     # Pre-draw edges (will be updated each frame)
@@ -252,14 +254,14 @@ def plot_simulation_animation(
     for cid in comp_ids:
         x, y = pos[cid]
         circle = plt.Circle(
-            (x, y), 0.12, color=_WORKING_COLOR, ec="white",
+            (x, y), 0.12, color=_WORKING_COLOR, ec="black",
             linewidth=2, zorder=10,
         )
         ax_net.add_patch(circle)
         node_circles[cid] = circle
         label = ax_net.text(
             x, y, cid, ha="center", va="center",
-            fontsize=11, fontweight="bold", color="white", zorder=11,
+            fontsize=11, fontweight="bold", color="black", zorder=11,
         )
         node_labels[cid] = label
 
@@ -275,7 +277,7 @@ def plot_simulation_animation(
         ax_net.text(
             mx + 0.06, my + 0.06,
             f"\u03b8={theta_val:+.2f}",
-            fontsize=7, color="#BBBBBB", zorder=4,
+            fontsize=7, color="#444444", zorder=4,
         )
 
     # ----- Heatmap panels (initial setup) -----
@@ -287,7 +289,7 @@ def plot_simulation_animation(
         display_states = np.full_like(state_data, np.nan)
 
         # Rate heatmap
-        ax_heat.set_facecolor("#0D0D1A")
+        ax_heat.set_facecolor(_PANEL_COLOR)
         hm_img = ax_heat.imshow(
             display_rates,
             aspect="auto", interpolation="nearest",
@@ -313,14 +315,14 @@ def plot_simulation_animation(
         plt.setp(plt.getp(cbar.ax.axes, "yticklabels"), color=_TEXT_COLOR)
 
         # Sweep line (vertical marker on heatmap)
-        hm_sweep = ax_heat.axvline(t_start, color="#00BCD4", linewidth=1.5,
+        hm_sweep = ax_heat.axvline(t_start, color="black", linewidth=1.5,
                                    linestyle="--", alpha=0.9)
 
         # State raster
         cmap_state = mcolors.ListedColormap(
             [_WORKING_COLOR[:3], _FAILED_COLOR[:3]],
         )
-        ax_state.set_facecolor("#0D0D1A")
+        ax_state.set_facecolor(_PANEL_COLOR)
         st_img = ax_state.imshow(
             display_states,
             aspect="auto", interpolation="nearest",
@@ -335,7 +337,7 @@ def plot_simulation_animation(
         )
         ax_state.tick_params(colors=_TEXT_COLOR, labelsize=8)
 
-        st_sweep = ax_state.axvline(t_start, color="#00BCD4", linewidth=1.5,
+        st_sweep = ax_state.axvline(t_start, color="black", linewidth=1.5,
                                     linestyle="--", alpha=0.9)
 
     # =====================================================================
@@ -350,9 +352,10 @@ def plot_simulation_animation(
             n_st = network.components[cid].n_states
             col = _state_color(states[cid], n_st)
             node_circles[cid].set_facecolor(col)
+            node_labels[cid].set_color("white" if col[0] < 0.5 else "black")
 
-        # Update edges — glow orange if parent is in trigger state
-        for (src, tgt), (line, arrow) in edge_artists.items():
+        # Update edges: thick and black while the parent is in a trigger state
+        for (src, _tgt), (line, arrow) in edge_artists.items():
             src_comp = network.components[src]
             if states[src] in src_comp.trigger_states:
                 line.set_color(_EDGE_ACTIVE)
@@ -418,10 +421,10 @@ def plot_rate_matrix_evolution(
     *,
     n_time_bins: int = 200,
     t_start: float = 0.0,
-    t_end: Optional[float] = None,
-    save_path: Optional[Path] = None,
-    figsize: Tuple[float, float] = (14, 7),
-    cmap: str = "inferno",
+    t_end: float | None = None,
+    save_path: Path | None = None,
+    figsize: tuple[float, float] = (14, 7),
+    cmap: str = "Greys",
 ) -> None:
     """
     Heatmap of effective failure rates over time for every component.
@@ -483,7 +486,7 @@ def plot_rate_matrix_evolution(
         sharex=True, facecolor=_BG_COLOR,
     )
     for ax in (ax_heat, ax_state):
-        ax.set_facecolor("#0D0D1A")
+        ax.set_facecolor(_PANEL_COLOR)
 
     # Heatmap
     # Use a log-aware normalisation to handle wide dynamic range
@@ -541,7 +544,7 @@ def plot_rate_matrix_evolution(
     ax_state.set_yticklabels(comp_ids, fontsize=9, color=_TEXT_COLOR)
     ax_state.set_xlabel("Time (days)", fontsize=11, color=_TEXT_COLOR)
     ax_state.set_title(
-        "Component State (blue = working, red = failed)",
+        "Component State (light = working, dark = failed)",
         fontsize=10, color=_TEXT_COLOR, pad=5,
     )
     ax_state.tick_params(colors=_TEXT_COLOR)
@@ -562,13 +565,12 @@ def plot_rate_matrix_configurations(
     network: Network,
     component_id: str,
     *,
-    save_path: Optional[Path] = None,
-    figsize_per_panel: Tuple[float, float] = (3.5, 3.0),
-    cmap: str = "YlOrRd",
+    save_path: Path | None = None,
+    figsize_per_panel: tuple[float, float] = (3.5, 3.0),
+    cmap: str = "Greys",
 ) -> None:
     """
-    Grid of 2×2 heatmaps showing a component's effective generator matrix
-    under every distinct parent-state configuration.
+    Grid of heatmaps of a component's effective generator under every parent-state configuration.
 
     For a component with *p* parents, there are 2^p configurations (each
     parent working or failed).  Each panel renders the full effective
@@ -593,7 +595,7 @@ def plot_rate_matrix_configurations(
     m = comp.n_states
 
     # Generate all parent configurations (binary enumeration)
-    configs: List[dict] = []
+    configs: list[dict] = []
     for cfg_idx in range(n_configs):
         parent_states = {}
         for pi, pid in enumerate(parent_ids):
@@ -639,7 +641,7 @@ def plot_rate_matrix_configurations(
     for idx, (parent_states, Q_eff) in enumerate(zip(configs, all_matrices)):
         row, col = divmod(idx, n_cols)
         ax = axes[row][col]
-        ax.set_facecolor("#0D0D1A")
+        ax.set_facecolor(_PANEL_COLOR)
 
         im = ax.imshow(
             np.abs(Q_eff), cmap=cmap, vmin=vmin_abs, vmax=vmax_abs,
@@ -680,7 +682,7 @@ def plot_rate_matrix_configurations(
     fig.suptitle(
         f"Effective Generator Q̃  for  {component_id}\n"
         f"(baseline Q[0,1] = {comp.Q[0,1]:.4f},  Q[1,0] = {comp.Q[1,0]:.4f})",
-        fontsize=13, fontweight="bold", color=_TEXT_COLOR, y=1.02,
+        fontsize=13, fontweight="bold", color=_TEXT_COLOR, y=0.97, va="bottom",
     )
 
     # Shared colourbar

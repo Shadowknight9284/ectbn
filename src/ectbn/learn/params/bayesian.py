@@ -15,9 +15,9 @@ The approximation is unreliable for small ``n_1`` (below about 10); use
 pools couplings across several instances of the same component type.
 """
 
-import numpy as np
-from typing import List, Optional, Tuple
 import warnings
+
+import numpy as np
 
 
 def estimate_theta_map(
@@ -25,7 +25,7 @@ def estimate_theta_map(
     n_1: int, T_1: float,
     prior_mean: float = 0.0,
     prior_std: float = 1.0,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """
     MAP estimate of theta via Gaussian Laplace approximation.
 
@@ -108,8 +108,8 @@ def estimate_theta_mcmc(
     prior_std: float = 1.0,
     n_samples: int = 10_000,
     n_warmup: int = 1_000,
-    seed: Optional[int] = None,
-) -> Tuple[np.ndarray, float, float]:
+    seed: int | None = None,
+) -> tuple[np.ndarray, float, float]:
     """
     Posterior samples of a single-parent coupling by Metropolis-Hastings.
 
@@ -185,7 +185,7 @@ def estimate_theta_mcmc(
 
 
 def estimate_theta_hierarchical_mcmc(
-    instance_data: List[Tuple[int, float, int, float]],
+    instance_data: list[tuple[int, float, int, float]],
     mu0: float = 0.0,
     sigma0: float = 2.0,
     a0: float = 2.0,
@@ -193,8 +193,8 @@ def estimate_theta_hierarchical_mcmc(
     n_samples: int = 5_000,
     n_warmup: int = 1_000,
     proposal_std: float = 0.3,
-    seed: Optional[int] = None,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    seed: int | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Hierarchical (partially pooled) coupling across several instances.
 

@@ -10,19 +10,21 @@ A Trajectory stores the sequence of Events and provides methods to:
 """
 
 from dataclasses import dataclass
-from typing import List, Optional, Dict, Tuple
 
 
 @dataclass
 class Event:
     """A single state-transition event."""
+
     time: float
-    states: Dict[str, int]                                           # Full system state AFTER this event
-    component: Optional[str]                                         # Which component transitioned (None = initial)
-    from_state: Optional[int]                                        # State before transition
-    to_state: Optional[int]                                          # State after transition
-    previous_states: Optional[Dict[str, Optional[int]]] = None      # Enriched previous physical states of components
-    states_at_last_parent_transition: Optional[Dict[Tuple[str, str], int]] = None  # target state at parent transition event, keyed by (parent_id, target_id)
+    states: dict[str, int]                                           # Full system state AFTER this event
+    component: str | None                                         # Which component transitioned (None = initial)
+    from_state: int | None                                        # State before transition
+    to_state: int | None                                          # State after transition
+    # Enriched previous physical states of components.
+    previous_states: dict[str, int | None] | None = None
+    # Target state at the parent's last transition, keyed by (parent_id, target_id).
+    states_at_last_parent_transition: dict[tuple[str, str], int] | None = None
 
 
 @dataclass
@@ -44,14 +46,16 @@ class Trajectory:
     component_ids : list of str
         Ordered list of component IDs.
     """
-    events: List[Event]
+
+    events: list[Event]
     T_max: float
-    component_ids: List[str]
+    component_ids: list[str]
     warmup: float = 0.0
 
     def _state_at(self, t: float, component_id: str) -> int:
         """
-        Return state of component_id at time t by scanning events up to t.
+        Return the state of component_id at time t by scanning events up to t.
+
         Used to determine the initial state of a component at t=warmup.
         """
         state = self.events[0].states[component_id]  # state at t=0
@@ -87,7 +91,7 @@ class Trajectory:
         return pd.DataFrame(rows)
 
     def component_availability(self, component_id: str,
-                                working_states: Optional[set] = None) -> float:
+                                working_states: set | None = None) -> float:
         """
         Compute time-average availability for one component over [warmup, T_max].
 
@@ -135,7 +139,7 @@ class Trajectory:
 
         return time_working / duration
 
-    def system_availability(self, working_states_per_comp: Optional[Dict[str, set]] = None) -> float:
+    def system_availability(self, working_states_per_comp: dict[str, set] | None = None) -> float:
         """
         Compute system availability = fraction of [warmup, T_max] ALL components working.
 
@@ -184,9 +188,9 @@ class Trajectory:
 
         return total_system_working / duration
 
-    def detect_cascades(self, trigger_states: Dict[str, set],
-                         valid_edges: Optional[frozenset] = None,
-                         time_window: float = 1.0) -> List[dict]:
+    def detect_cascades(self, trigger_states: dict[str, set],
+                         valid_edges: frozenset | None = None,
+                         time_window: float = 1.0) -> list[dict]:
         """
         Detect cascade events over [warmup, T_max].
 

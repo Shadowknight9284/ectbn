@@ -8,9 +8,9 @@ A Component stores:
   - Its state labels (optional, for readability)
 """
 
-import numpy as np
 from dataclasses import dataclass
-from typing import List, Optional, Set, Tuple
+
+import numpy as np
 
 
 @dataclass
@@ -66,12 +66,13 @@ class Component:
 
     component_id: str
     Q: np.ndarray
-    trigger_states: Set[int]
-    state_labels: Optional[List[str]] = None
+    trigger_states: set[int]
+    state_labels: list[str] | None = None
     initial_state: int = 0
-    Q_schedule: Optional[List[Tuple[float, np.ndarray]]] = None
+    Q_schedule: list[tuple[float, np.ndarray]] | None = None
 
     def __post_init__(self):
+        """Validate ``Q``, the trigger states and any ``Q_schedule``; set the initial state."""
         self.Q = np.array(self.Q, dtype=float)
         self.n_states = self.Q.shape[0]
         self.current_state = self.initial_state
@@ -112,7 +113,7 @@ class Component:
 
     def active_Q(self, t: float) -> np.ndarray:
         """
-        Generator matrix in force at time ``t``.
+        Return the generator matrix in force at time ``t``.
 
         Parameters
         ----------
@@ -169,6 +170,7 @@ class Component:
         self.state_at_last_parent_transition = {}
 
     def __repr__(self):
+        """Return a short summary: id, number of states and trigger states."""
         return (f"Component(id={self.component_id!r}, "
                 f"n_states={self.n_states}, "
                 f"current_state={self.get_label(self.current_state)!r}, "

@@ -1,20 +1,23 @@
 """
-Figure 3: Availability comparison bar chart (independent vs. dependent).
+Availability bar chart (independent vs. dependent) and cascade-delay histogram.
+
+Grayscale with hatching, so the figures stay readable when printed in black
+and white.
 """
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 import numpy as np
-from pathlib import Path
-from typing import Dict, Optional, Tuple
 
 
 def plot_availability_comparison(
-    indep_avail: Dict[str, float],
-    dep_avail: Dict[str, float],
-    dep_ci: Dict[str, Tuple[float, float]],
+    indep_avail: dict[str, float],
+    dep_avail: dict[str, float],
+    dep_ci: dict[str, tuple[float, float]],
     indep_sys: float,
     dep_sys: float,
-    dep_sys_ci: Tuple[float, float],
-    save_path: Optional[Path] = None,
+    dep_sys_ci: tuple[float, float],
+    save_path: Path | None = None,
     figsize: tuple = (12, 6),
 ) -> None:
     """
@@ -50,17 +53,16 @@ def plot_availability_comparison(
 
     fig, ax = plt.subplots(figsize=figsize)
     ax.bar(x - width/2, indep_vals, width, label='Independent model',
-                    color='#4472C4', alpha=0.85)
+           color='white', edgecolor='black', linewidth=1)
     ax.bar(x + width/2, dep_vals, width, label='Dependent model',
-                    color='#ED7D31', alpha=0.85,
-                    yerr=dep_err, capsize=5, error_kw={'linewidth': 1.5})
+           color='0.6', edgecolor='black', linewidth=1, hatch='//',
+           yerr=dep_err, capsize=5, error_kw={'linewidth': 1.5, 'ecolor': 'black'})
 
     ax.set_xlabel('Component', fontsize=11)
     ax.set_ylabel('Steady-State Availability', fontsize=11)
-    ax.set_title('Figure 2: Component and System Availability\n'
-                 'Independent vs. Dependent CTMC Model\n'
-                 '(Error bars: 95% Monte Carlo CI, N=10,000)',
-                 fontsize=11, fontweight='bold')
+    ax.set_title('Component and system availability: independent vs. dependent model\n'
+                 '(error bars: 95% Monte Carlo intervals of the dependent model)',
+                 fontsize=11)
     ax.set_xticks(x)
     ax.set_xticklabels(comp_ids, fontsize=10)
     ax.set_ylim(0.5, 1.05)
@@ -71,9 +73,8 @@ def plot_availability_comparison(
     # Annotate deltas
     for i, (iv, dv) in enumerate(zip(indep_vals, dep_vals)):
         delta = dv - iv
-        color = 'red' if delta < 0 else 'green'
         ax.annotate(f'{delta:+.3f}', xy=(x[i] + width/2, max(iv, dv) + 0.005),
-                    ha='center', va='bottom', fontsize=8, color=color)
+                    ha='center', va='bottom', fontsize=8, color='black')
 
     plt.tight_layout()
     if save_path:
@@ -85,7 +86,7 @@ def plot_availability_comparison(
 
 def plot_cascade_distribution(
     cascades: list,
-    save_path: Optional[Path] = None,
+    save_path: Path | None = None,
     figsize: tuple = (10, 6),
 ) -> None:
     """
@@ -106,10 +107,10 @@ def plot_cascade_distribution(
         ax.text(0.5, 0.5, "No cascades detected", ha='center', va='center')
     else:
         delays = [c['delay'] for c in cascades]
-        ax.hist(delays, bins=20, color='#ED7D31', alpha=0.85, edgecolor='black')
+        ax.hist(delays, bins=20, color='0.75', edgecolor='black')
         ax.set_xlabel('Cascade Delay (days)')
         ax.set_ylabel('Frequency')
-        ax.set_title('Figure 4: Cascade Delay Distribution')
+        ax.set_title('Cascade delay distribution')
 
     plt.tight_layout()
     if save_path:
