@@ -3,12 +3,16 @@ Bayesian estimation of a single-parent coupling theta.
 
 Laplace (MAP) approximation, for a ``Normal(mu0, sigma0**2)`` prior::
 
-    theta_MAP = (mu0 / sigma0**2 + n_1 * theta_MLE) / (1 / sigma0**2 + n_1)
-    Var(theta) ~ 1 / (1 / sigma0**2 + n_1)
+    I = n_0 * n_1 / (n_0 + n_1)
+    theta_MAP = (mu0 / sigma0**2 + I * theta_MLE) / (1 / sigma0**2 + I)
+    Var(theta) ~ 1 / (1 / sigma0**2 + I)
 
-The observed Fisher information is ``I_theta = n_1`` (not ``n_1**2 / T_1``):
-with ``l(theta) = n_1 * theta - T_1 * lambda_0 * exp(theta) + const``, the
-second derivative at the MLE is ``-T_1 * lambda_0 * exp(theta_MLE) = -n_1``.
+``I`` is the observed profile information for ``theta``, with the baseline rate
+``lambda_0`` estimated from the same log. It is the inverse of
+``SE(theta_MLE)**2 = 1 / n_0 + 1 / n_1``. Using ``n_1`` instead would treat
+``lambda_0`` as known exactly; the two are close only when ``n_0 >> n_1``.
+When ``n_1 = 0`` the formula is undefined, and the log-posterior with plug-in
+``lambda_0 = n_0 / T_0`` is maximized numerically instead.
 
 The approximation is unreliable for small ``n_1`` (below about 10); use
 :func:`estimate_theta_mcmc` there. :func:`estimate_theta_hierarchical_mcmc`
@@ -64,7 +68,7 @@ def estimate_theta_map(
 
     if n_1 == 0:
         # Separation: the MLE diverges to -inf, so the Laplace formula below
-        # (centered at the MLE, precision I_theta = n_1 = 0) is undefined and
+        # (centered at the MLE, precision I_theta = 0) is undefined and
         # used to return NaN. Instead, maximize the log-posterior directly,
         # with the same plug-in lambda_0:
         #   n_1*theta - lambda_0*T_1*exp(theta) - (theta - mu_0)^2 / (2 sigma_0^2),
@@ -86,9 +90,10 @@ def estimate_theta_map(
     lambda_1 = n_1 / T_1
     theta_mle = np.log(lambda_1 / lambda_0)
 
-    # Correct Fisher information: I_{theta} = n_1
-    # (NOT n_1^2/T_1 — see docstring for derivation)
-    I_theta = n_1
+    # Observed profile information for theta, with lambda_0 estimated from the
+    # same log: n_0 n_1 / (n_0 + n_1), the inverse of SE^2 = 1/n_0 + 1/n_1.
+    # (n_1 alone is the information when lambda_0 is known exactly.)
+    I_theta = n_0 * n_1 / (n_0 + n_1)
 
     # Prior precision
     prior_precision = 1.0 / (prior_std ** 2)
