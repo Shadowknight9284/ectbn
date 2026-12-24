@@ -172,6 +172,36 @@ def test_theta_map_recovers_true_weight_and_shrinks_to_prior():
     assert theta_map_tight_prior < theta_map
 
 
+def test_theta_map_uses_profile_information():
+    """The data precision is n_0 n_1 / (n_0 + n_1), not n_1."""
+    n_0, T_0, n_1, T_1 = 40, 800.0, 12, 100.0
+    theta_mle = np.log((n_1 / T_1) / (n_0 / T_0))
+
+    # Nearly flat prior: MAP and SD reduce to the MLE and its standard error.
+    flat_map, flat_sd = estimate_theta_map(n_0, T_0, n_1, T_1, prior_std=1e4)
+    assert flat_map == pytest.approx(theta_mle, abs=1e-6)
+    assert flat_sd == pytest.approx(np.sqrt(1 / n_0 + 1 / n_1), rel=1e-6)
+
+    # Unit prior, with n_0 < n_1 so that n_1 alone would be far off.
+    n_0, T_0, n_1, T_1 = 20, 400.0, 200, 1000.0
+    theta_mle = np.log((n_1 / T_1) / (n_0 / T_0))
+    info = n_0 * n_1 / (n_0 + n_1)
+    theta_map, sd = estimate_theta_map(n_0, T_0, n_1, T_1)
+    assert theta_map == pytest.approx(info * theta_mle / (1 + info))
+    assert sd == pytest.approx(1 / np.sqrt(1 + info))
+
+    # Independent check: exact mode and curvature of the profile log-posterior.
+    grid = np.linspace(-1, 4, 500_001)
+    log_post = (n_1 * grid - (n_0 + n_1) * np.log(T_0 + np.exp(grid) * T_1)
+                - 0.5 * grid ** 2)
+    i = np.argmax(log_post)
+    h = grid[1] - grid[0]
+    k = 1000
+    curv = -(log_post[i + k] - 2 * log_post[i] + log_post[i - k]) / (k * h) ** 2
+    assert theta_map == pytest.approx(grid[i], abs=0.1 * sd)
+    assert sd == pytest.approx(1 / np.sqrt(curv), rel=0.05)
+
+
 def test_theta_map_warns_when_n1_below_ten():
     with pytest.warns(UserWarning, match="Laplace approximation"):
         estimate_theta_map(n_0=50, T_0=1000.0, n_1=5, T_1=500.0)
