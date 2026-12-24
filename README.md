@@ -22,6 +22,13 @@ state space, and estimates the couplings from event logs. The work is motivated 
 failures in power grids and other engineered networks; an application to grid outage data is
 in progress.
 
+> **Not the event-driven CTBN.** "ECTBN" is also the acronym for the *event-driven continuous
+> time Bayesian network* of [Bhattacharjya et al. (AAAI 2020)](https://doi.org/10.1609/aaai.v34i04.5725).
+> That is a different model, and this package does not implement it. There, external events
+> influence the state variables. Here, there are no external events: components influence each
+> other, and a coupling can depend on the parent's previous state and on the child's state when
+> the parent last changed. This package is not affiliated with those authors.
+
 ## Why the enriched state matters
 
 ![Enriched-state ablation](docs/figures/ablation.png)
