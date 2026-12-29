@@ -159,8 +159,12 @@ def fit_network(
       parents listed before it gets 0, and its effect, if any, is part of
       theirs or of the baseline rate. The network has the same rates in every
       situation that was observed, but do not trust it for others.
-    * When two events have the same time, only the first can be counted, because
-      no time passes before the second.
+    * Events with the same time are all counted, in the order they are listed:
+      a child that changes at the same time as its parent counts as affected
+      by the parent's change only if it is listed after it.
+    * An event is left out if its situation (the component's own state and
+      which parents are active) never lasted any time in the data, because it
+      has no finite rate.
     """
     if regularization not in ("none", "firth"):
         raise ValueError(f"regularization must be 'none' or 'firth', got {regularization!r}.")
@@ -178,16 +182,19 @@ def fit_network(
     fitted = Network()
     thetas: dict[tuple[str, str], np.ndarray] = {}
     couplings, rates = [], []
+    left_out = 0
     for cid, comp in network.components.items():
         parents, m = network.parents[cid], comp.n_states
         Q = np.zeros((m, m))
         for p in parents:
             thetas[p, cid] = np.zeros((m, m))
         for k in range(m):
-            T = {a: t for (state, a), t in exposures[cid].items() if state == k}
+            T = {a: t for (state, a), t in exposures[cid].items() if state == k and t > 0}
             for l in range(m):
-                n = {a: c for (i, j, a), c in counts[cid].items() if (i, j) == (k, l)}
+                seen = {a: c for (i, j, a), c in counts[cid].items() if (i, j) == (k, l)}
+                n = {a: c for a, c in seen.items() if a in T}
                 total = sum(n.values())
+                left_out += sum(seen.values()) - total
                 if total == 0:
                     continue
                 change = f"{comp.get_label(k)} -> {comp.get_label(l)}"
@@ -224,11 +231,11 @@ def fit_network(
         rates=pd.DataFrame(rates, columns=["component", "change", "rate", "low", "high", "events", "note"]),
         trajectories=trajectories,
     )
-    _warn_about(result, regularization)
+    _warn_about(result, regularization, left_out)
     return result
 
 
-def _warn_about(result: FitResult, regularization: str) -> None:
+def _warn_about(result: FitResult, regularization: str, left_out: int) -> None:
     """Give one readable warning per kind of problem in a fit."""
     tied = sum(
         after.time == before.time
@@ -236,8 +243,15 @@ def _warn_about(result: FitResult, regularization: str) -> None:
     )
     if tied:
         warnings.warn(
-            f"{tied} events happen at exactly the same time as the event before them and are not counted, so the "
-            "rates of those changes come out too low. Use more precise times if you have them.",
+            f"{tied} events happen at exactly the same time as the event before them. They are counted in the order "
+            "they are listed, which decides what counts as cause and effect. Check that order, or use more precise "
+            "times.",
+            UserWarning, stacklevel=3,
+        )
+    if left_out:
+        warnings.warn(
+            f"{left_out} events are left out because they happened in a situation that never lasted any time, which "
+            "gives them no finite rate. Use more precise times if you have them.",
             UserWarning, stacklevel=3,
         )
     advice = {

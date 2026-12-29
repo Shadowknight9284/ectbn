@@ -73,6 +73,12 @@ def compute_exposures_and_counts(
         { component_id: { (k, parent_activation_tuple): float } }
     counts : dict
         { component_id: { (k, l, parent_activation_tuple): int } }
+
+    Notes
+    -----
+    Events with the same time are all counted, in the order they are listed:
+    each one sees the states left by the events before it. A situation that
+    only existed between two such events has a count but no exposure.
     """
     trajectories = as_trajectory_list(trajectories)
     check_components_observed(network.components, trajectories)
@@ -99,7 +105,7 @@ def compute_exposures_and_counts(
                 t_next = traj.T_max
 
             dt = t_next - t_curr
-            if dt <= 0:
+            if dt < 0:
                 continue
 
             # Current joint state
@@ -113,7 +119,8 @@ def compute_exposures_and_counts(
                 a = tuple(1 if states[p] in network.components[p].trigger_states else 0 for p in parents)
 
                 key = (k, a)
-                exposures[cid][key] = exposures[cid].get(key, 0.0) + dt
+                if dt > 0:
+                    exposures[cid][key] = exposures[cid].get(key, 0.0) + dt
 
             # Accumulate transition count if there is a next event and it transitioned
             if i < n_events - 1:

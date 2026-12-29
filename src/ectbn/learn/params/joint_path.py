@@ -83,7 +83,8 @@ def joint_path_log_likelihood(
           + sum over transitions of log(rate of the transition that fired)
 
     using :meth:`ectbn.Network.get_effective_rate`, the same rates the
-    simulator uses.
+    simulator uses. Events with the same time are all included, in the order
+    they are listed.
 
     Parameters
     ----------
@@ -115,7 +116,7 @@ def joint_path_log_likelihood(
         t_curr = events[i].time
         t_next = events[i + 1].time if i < n_events - 1 else trajectory.T_max
         dt = t_next - t_curr
-        if dt <= 0:
+        if dt < 0:
             continue
 
         current_states = events[i].states
