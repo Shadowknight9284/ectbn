@@ -21,6 +21,7 @@ returns a single pooled value that matches neither; see
 """
 
 
+from ectbn.learn.params.sufficient_stats import as_trajectory_list, check_components_observed
 from ectbn.learn.params.theta import estimate_theta_single_parent
 from ectbn.model.network import Network
 from ectbn.simulate.trajectory import Trajectory
@@ -28,7 +29,7 @@ from ectbn.simulate.trajectory import Trajectory
 
 def compute_exposures_and_counts_by_prev_state(
     network: Network,
-    trajectories: list[Trajectory],
+    trajectories: Trajectory | list[Trajectory],
     source_id: str,
     target_id: str,
 ) -> tuple[dict[tuple[int, int | None, int], float], dict[tuple[int, int, int | None, int], int]]:
@@ -43,7 +44,7 @@ def compute_exposures_and_counts_by_prev_state(
     ----------
     network : ectbn.Network
         The network; the edge must exist in ``network.edges``.
-    trajectories : list of ectbn.Trajectory
+    trajectories : ectbn.Trajectory or list of ectbn.Trajectory
         Observed or simulated trajectories.
     source_id, target_id : str
         The edge to stratify.
@@ -70,6 +71,8 @@ def compute_exposures_and_counts_by_prev_state(
     exposures: dict[tuple[int, int | None, int], float] = {}
     counts: dict[tuple[int, int, int | None, int], int] = {}
 
+    trajectories = as_trajectory_list(trajectories)
+    check_components_observed((source_id, target_id), trajectories)
     for traj in trajectories:
         events = traj.events
         n_events = len(events)
@@ -148,7 +151,7 @@ def estimate_theta_by_previous_state(
 
 def compute_exposures_and_counts_by_tgt_at_event(
     network: Network,
-    trajectories: list[Trajectory],
+    trajectories: Trajectory | list[Trajectory],
     source_id: str,
     target_id: str,
 ) -> tuple[dict[tuple[int, int | None, int], float], dict[tuple[int, int, int | None, int], int]]:
@@ -162,7 +165,7 @@ def compute_exposures_and_counts_by_tgt_at_event(
     ----------
     network : ectbn.Network
         The network; the edge must exist in ``network.edges``.
-    trajectories : list of ectbn.Trajectory
+    trajectories : ectbn.Trajectory or list of ectbn.Trajectory
         Observed or simulated trajectories.
     source_id, target_id : str
         The edge to stratify.
@@ -188,6 +191,8 @@ def compute_exposures_and_counts_by_tgt_at_event(
     exposures: dict[tuple[int, int | None, int], float] = {}
     counts: dict[tuple[int, int, int | None, int], int] = {}
 
+    trajectories = as_trajectory_list(trajectories)
+    check_components_observed((source_id, target_id), trajectories)
     for traj in trajectories:
         events = traj.events
         n_events = len(events)

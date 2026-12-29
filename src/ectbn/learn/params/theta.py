@@ -164,6 +164,7 @@ def estimate_theta_multi_parent(
     ``2**p`` for binary activations.
     """
     import statsmodels.api as sm
+    from statsmodels.tools.sm_exceptions import PerfectSeparationWarning
 
     from ectbn.learn.params.separation import check_poisson_mle_existence
 
@@ -228,7 +229,13 @@ def estimate_theta_multi_parent(
         # Standard MLE via statsmodels
         model = sm.GLM(y, X, family=sm.families.Poisson(),
                        offset=offset)
-        result = model.fit(disp=False)
+        with warnings.catch_warnings():
+            # As many configurations as parameters is an exact fit, which
+            # statsmodels reports as separation. Whether the MLE exists was
+            # already decided above.
+            warnings.filterwarnings("ignore", message="Perfect separation", category=PerfectSeparationWarning)
+            warnings.filterwarnings("ignore", message=".* encountered in scalar divide", category=RuntimeWarning)
+            result = model.fit(disp=False)
         beta_hat = np.asarray(result.params)
         se = np.asarray(result.bse)
 

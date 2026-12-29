@@ -44,6 +44,9 @@ def validate_generator(Q: np.ndarray,
     if n < 2:
         raise ValueError(f"{prefix}Q must be at least 2×2.")
 
+    if not np.all(np.isfinite(Q)):
+        raise ValueError(f"{prefix}Q has entries that are not finite numbers.")
+
     # Off-diagonal non-negative
     for i in range(n):
         for j in range(n):

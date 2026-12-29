@@ -11,11 +11,250 @@ The log has one row per transition, with columns ``timestamp``,
 (time since that component's previous transition).
 """
 
-from collections.abc import Iterable
+import warnings
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+#: Accepted ``time_unit`` values, in seconds.
+TIME_UNITS = {"second": 1.0, "minute": 60.0, "hour": 3600.0, "day": 86400.0, "week": 604800.0, "year": 31557600.0}
+
+
+def _examples(values, limit: int = 5) -> str:
+    """List a few distinct values for an error message."""
+    values = [repr(v) for v in pd.unique(pd.Series(list(values), dtype=object))]
+    return ", ".join(values[:limit]) + (", ..." if len(values) > limit else "")
+
+
+def _require_columns(df: pd.DataFrame, columns, what: str = "The event log") -> None:
+    """Raise a ValueError naming any missing columns."""
+    missing = [c for c in columns if c not in df.columns]
+    if missing:
+        raise ValueError(f"{what} has no column {_examples(missing)}. Its columns are: {_examples(df.columns, 20)}.")
+
+
+def _elapsed_times(times: pd.Series, start, end, time_unit: str) -> tuple[pd.Series, float]:
+    """Return times since ``start``, and the length of the window, as plain numbers."""
+    if time_unit not in TIME_UNITS:
+        raise ValueError(f"time_unit must be one of {list(TIME_UNITS)}, got {time_unit!r}.")
+
+    if pd.api.types.is_numeric_dtype(times) and not pd.api.types.is_bool_dtype(times):
+        try:
+            start, end = float(start), float(end)
+        except (TypeError, ValueError):
+            raise ValueError(
+                f"The log's times are numbers, so start and end must be numbers too (got {start!r} and {end!r})."
+            ) from None
+        return times.astype(float) - start, end - start
+
+    if isinstance(start, (int, float, np.number)) or isinstance(end, (int, float, np.number)):
+        raise ValueError(
+            f"The log's times are not numbers (for example {times.iloc[0]!r}), so start and end must be dates, "
+            f"such as '2015-01-01' (got {start!r} and {end!r})."
+        )
+    try:
+        times = pd.to_datetime(times)
+        start, end = pd.Timestamp(start), pd.Timestamp(end)
+    except (ValueError, TypeError) as err:
+        raise ValueError(f"Could not read the times as dates: {err}") from err
+    zones = [times.dt.tz is not None, start.tz is not None, end.tz is not None]
+    if any(zones) and not all(zones):
+        raise ValueError("Either the log's times, start and end all need a time zone, or none of them.")
+    unit = pd.Timedelta(seconds=TIME_UNITS[time_unit])
+    return (times - start) / unit, (end - start) / unit
+
+
+def load_event_log(
+    source,
+    *,
+    edges: Iterable[tuple[str, str]],
+    states: Sequence | Mapping[str, Sequence],
+    start,
+    end,
+    time_unit: str = "day",
+    trigger_states: Iterable | Mapping[str, Iterable] | None = None,
+    initial_states: Mapping[str, object] | None = None,
+    time_col: str = "time",
+    component_col: str = "component",
+    state_col: str = "state",
+):
+    """
+    Read an event log with dates and named states.
+
+    Parameters
+    ----------
+    source : str, pathlib.Path or pandas.DataFrame
+        A CSV file or table with one row per change: the time, the component and
+        its **new** state. The rows can be in any order.
+    edges : iterable of (str, str)
+        Which component can affect which, as ``(parent, child)``.
+    states : sequence, or mapping of str to sequence
+        State names in order, the normal state first, such as
+        ``["up", "down"]``. Use a mapping if components have different states.
+    start, end : number or date
+        When watching started and stopped, in the same form as the log's times.
+        The quiet time before the first event and after the last one counts.
+        A date without a time means midnight at the start of that day.
+    time_unit : str, optional
+        Unit of the rates when the times are dates: ``second``, ``minute``,
+        ``hour``, ``day`` (default), ``week`` or ``year`` (365.25 days). Not
+        used when the times are numbers.
+    trigger_states : iterable, or mapping of str to iterable, optional
+        Names of the states that affect a component's children. By default the
+        last state of each component. In a mapping, components left out keep the
+        default.
+    initial_states : mapping of str to state name, optional
+        State at ``start`` of each component that did not begin in its first
+        state. A row timed exactly at ``start`` also sets this.
+    time_col, component_col, state_col : str, optional
+        Column names.
+
+    Returns
+    -------
+    network : ectbn.Network
+        The components, states and edges, for :func:`ectbn.fit_network`. Its
+        rates are placeholders (all 1) and its couplings are 0.
+    trajectory : ectbn.Trajectory
+        The log in the form that every estimator reads.
+
+    Raises
+    ------
+    ValueError
+        If something in the log or the arguments does not fit together. The
+        message says what.
+
+    Warns
+    -----
+    UserWarning
+        If rows that repeat a component's current state were skipped.
+    """
+    from ectbn.model.component import Component
+    from ectbn.model.network import Network
+
+    if isinstance(edges, (str, Mapping)):
+        raise ValueError('edges must be a list of (parent, child) pairs, such as [("power", "server")].')
+    edges = list(edges)
+    if any(isinstance(e, str) or len(tuple(e)) != 2 for e in edges):
+        raise ValueError('edges must be a list of (parent, child) pairs, such as [("power", "server")].')
+    edges = [(str(a), str(b)) for a, b in edges]
+
+    raw = source if isinstance(source, pd.DataFrame) else pd.read_csv(source)
+    _require_columns(raw, [time_col, component_col, state_col])
+    raw = raw[[time_col, component_col, state_col]].reset_index(drop=True)
+    if raw.empty:
+        raise ValueError("The event log is empty.")
+    blank = raw.isna().any(axis=1)
+    if blank.any():
+        raise ValueError(
+            f"{int(blank.sum())} rows have an empty cell. The first is row {int(blank.idxmax()) + 1} of the data."
+        )
+
+    # Component and state names are compared as text, so 101 in a file matches "101".
+    names = raw[component_col].astype(str)
+    components = list(dict.fromkeys(names))
+    unknown = [c for e in edges for c in e if c not in components]
+    if unknown:
+        raise ValueError(
+            f"edges name {_examples(unknown)}, which never appear in the log. Its components are: "
+            f"{_examples(components, 20)}. A component that never changes cannot be fitted; leave it out."
+        )
+
+    def per_component(value, default=None):
+        if isinstance(value, Mapping):
+            value = {str(c): v for c, v in value.items()}
+            return {c: value.get(c, default) for c in components}
+        return dict.fromkeys(components, value)
+
+    def check_names(value, argument):
+        extra = [c for c in value if str(c) not in components] if isinstance(value, Mapping) else []
+        if extra:
+            raise ValueError(f"{argument} names {_examples(extra)}, which never appear in the log.")
+
+    if isinstance(states, str) or isinstance(trigger_states, str):
+        raise ValueError('Give state names as a list, such as ["up", "down"], not as one piece of text.')
+    for value, argument in [(states, "states"), (trigger_states, "trigger_states"), (initial_states, "initial_states")]:
+        check_names(value, argument)
+    labels = per_component(states)
+    without = [c for c, v in labels.items() if v is None]
+    if without:
+        raise ValueError(f"states has no entry for {_examples(without)}.")
+    labels = {c: [str(s) for s in v] for c, v in labels.items()}
+    for c, v in labels.items():
+        if len(v) < 2 or len(set(v)) != len(v):
+            raise ValueError(f"Component {c!r} needs at least two different state names, got {v}.")
+
+    def code(component, state, argument):
+        if str(state) not in labels[component]:
+            raise ValueError(
+                f"{argument}: {state!r} is not a state of {component!r}. Its states are {labels[component]}."
+            )
+        return labels[component].index(str(state))
+
+    triggers = {
+        c: {len(labels[c]) - 1} if v is None else {code(c, s, "trigger_states") for s in v}
+        for c, v in per_component(trigger_states if trigger_states is not None else {}).items()
+    }
+    given = {str(c): code(str(c), s, "initial_states") for c, s in (initial_states or {}).items()}
+
+    text = raw[state_col].astype(str)
+    bad = [(c, s) for c, s in dict.fromkeys(zip(names, text)) if s not in labels[c]]
+    if bad:
+        c = bad[0][0]
+        raise ValueError(
+            f"Unknown states in the log: {_examples([s for _, s in bad])}. The states of {c!r} are {labels[c]}."
+        )
+
+    elapsed, length = _elapsed_times(raw[time_col], start, end, time_unit)
+    if not (np.isfinite(length) and length > 0):
+        raise ValueError(f"end must be after start (got start={start!r}, end={end!r}).")
+    if (elapsed < 0).any():
+        raise ValueError(f"{int((elapsed < 0).sum())} events happen before start={start!r}.")
+    if (elapsed > length).any():
+        raise ValueError(
+            f"{int((elapsed > length).sum())} events happen after end={end!r}. A date without a time means the "
+            "start of that day."
+        )
+
+    order = elapsed.sort_values(kind="stable").index
+    current, rows, repeated = dict(given), [], 0
+    for t, c, s in zip(elapsed[order], names[order], text[order]):
+        after = labels[c].index(s)
+        if t == 0:
+            current[c] = after      # a row at the start is the starting state, not a change
+            continue
+        if c not in current and after == 0:
+            raise ValueError(
+                f"The first row for {c!r} says it became {s!r}, the state it is assumed to start in. If it started in "
+                f"another state, say which: initial_states={{{c!r}: ...}}. If it really started as {s!r}, say that."
+            )
+        before = current.get(c, 0)
+        if before == after:
+            repeated += 1
+            continue
+        rows.append((t, c, before, after))
+        current[c] = after
+    if repeated:
+        warnings.warn(
+            f"Skipped {repeated} rows that repeat the state the component was already in. If changes in between are "
+            "missing from the log, the fit will be off.", UserWarning, stacklevel=2,
+        )
+    events = pd.DataFrame(rows, columns=["timestamp", "component_id", "state_before", "state_after"])
+    still = [c for c in components if c not in set(events["component_id"])]
+    if still:
+        raise ValueError(f"{_examples(still)} never change state in the log. Remove their rows and edges.")
+
+    initial = events.groupby("component_id")["state_before"].first()
+    network = Network()
+    for c in components:
+        m = len(labels[c])
+        Q = np.ones((m, m)) - m * np.eye(m)
+        network.add_component(Component(c, Q, triggers[c], labels[c], int(initial[c])))
+    for parent, child in edges:
+        m = len(labels[child])
+        network.add_dependency(parent, child, np.zeros((m, m)))
+    return network, reconstruct_enriched_trajectory(events, network, T_max=length)
 
 
 def load_reliability_events(csv_path: str) -> pd.DataFrame:
@@ -147,6 +386,10 @@ def infer_network_topology(
     """
     Build a network from an event log and a known edge list.
 
+    To fit rates and couplings together, use :func:`ectbn.fit_event_log`. The
+    rates here average over the times when parents were active, so adding a
+    fitted coupling to them counts the parents' effect twice.
+
     Each component's generator is estimated from its own transitions by
     maximum likelihood (:func:`estimate_Q_from_events`). The dependency edges
     are **not** learned: they must be supplied from domain knowledge. Each
@@ -239,7 +482,8 @@ def reconstruct_enriched_trajectory(
     ------
     ValueError
         If ``event_df`` is empty, a network component has no rows, a row's
-        ``state_before`` does not match the component's tracked state, or
+        ``state_before`` does not match the component's tracked state or is out
+        of range, times or states are not numbers, a time is negative, or
         ``T_max`` is earlier than the last event.
 
     Notes
@@ -255,6 +499,17 @@ def reconstruct_enriched_trajectory(
 
     if event_df.empty:
         raise ValueError("event_df is empty; nothing to reconstruct.")
+    _require_columns(event_df, [timestamp_col, component_col, state_col, next_state_col])
+    for col in (timestamp_col, state_col, next_state_col):
+        if not pd.api.types.is_numeric_dtype(event_df[col]):
+            raise ValueError(
+                f"Column {col!r} must hold numbers (for example, not {event_df[col].iloc[0]!r}). "
+                "ectbn.io.load_event_log reads dates and state names."
+            )
+        if event_df[col].isna().any():
+            raise ValueError(f"Column {col!r} has empty cells.")
+    if (event_df[timestamp_col] < 0).any():
+        raise ValueError(f"Column {timestamp_col!r} has negative times; times count from the start of observation.")
 
     missing = set(network.components) - set(event_df[component_col].unique())
     if missing:
@@ -291,6 +546,12 @@ def reconstruct_enriched_trajectory(
         t = float(row[timestamp_col])
         from_state = int(row[state_col])
         to_state = int(row[next_state_col])
+        n_states = network.components[cid].n_states
+        if not (0 <= from_state < n_states and 0 <= to_state < n_states):
+            raise ValueError(
+                f"Event for {cid!r} at t={t} goes from state {from_state} to {to_state}, but its states are "
+                f"0..{n_states - 1}."
+            )
 
         if current_states[cid] != from_state:
             raise ValueError(

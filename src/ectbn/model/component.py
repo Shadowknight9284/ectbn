@@ -84,6 +84,21 @@ class Component:
         from ectbn.model.validators import validate_generator
         validate_generator(self.Q, component_id=self.component_id)
 
+        prefix = f"Component '{self.component_id}': "
+        if isinstance(self.trigger_states, (str, int, np.integer)) or any(
+            isinstance(s, str) for s in self.trigger_states
+        ):
+            raise ValueError(
+                f"{prefix}trigger_states must be a set of state numbers, such as {{1}}, got {self.trigger_states!r}."
+            )
+        if len(self.state_labels) != self.n_states:
+            raise ValueError(f"{prefix}{len(self.state_labels)} state_labels given for {self.n_states} states.")
+        if not isinstance(self.initial_state, (int, np.integer)) or not 0 <= self.initial_state < self.n_states:
+            raise ValueError(
+                f"{prefix}initial_state must be a state number from 0 to {self.n_states - 1}, "
+                f"got {self.initial_state!r}."
+            )
+
         invalid_trigger_states = {s for s in self.trigger_states if not (0 <= s < self.n_states)}
         if invalid_trigger_states:
             raise ValueError(

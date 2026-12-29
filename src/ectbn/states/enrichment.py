@@ -53,9 +53,11 @@ def broadcast_theta(theta, source_id: str, target_id: str, m_src: int, m_tgt: in
     Raises
     ------
     ValueError
-        If ``theta`` is not 2-D or 5-D, or its shape does not match.
+        If ``theta`` is not 2-D or 5-D, its shape does not match, or it contains NaN.
     """
     theta = np.array(theta, dtype=float)
+    if np.any(np.isnan(theta)):
+        raise ValueError(f"theta for '{source_id}' -> '{target_id}' has missing values (NaN).")
 
     if theta.ndim == 2:
         if theta.shape != (m_tgt, m_tgt):
@@ -80,7 +82,8 @@ def broadcast_theta(theta, source_id: str, target_id: str, m_src: int, m_tgt: in
     else:
         raise ValueError(
             f"Unsupported theta dimensions: {theta.ndim}. "
-            f"Must be 2D (m_tgt, m_tgt) or 5D (m_src, m_src, m_tgt, m_tgt, m_tgt)."
+            f"Must be 2D (m_tgt, m_tgt) or 5D (m_src, m_src, m_tgt, m_tgt, m_tgt). "
+            "For a two-state target, write for example [[0, 1.2], [0, 0]], not 1.2."
         )
 
     # Zero out target diagonals: Theta[i, j, k, u, u] = 0.0

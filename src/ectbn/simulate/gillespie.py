@@ -166,7 +166,8 @@ def simulate_gillespie(
     Raises
     ------
     ValueError
-        If ``warmup`` is not in ``[0, T_max)``.
+        If ``warmup`` is not in ``[0, T_max)``, or ``s0`` is incomplete or out
+        of range.
     RuntimeError
         If ``max_events`` is reached before the warm-up period ends.
 
@@ -193,6 +194,13 @@ def simulate_gillespie(
 
     # Initialise joint state
     if s0 is not None:
+        if set(s0) != set(network.components):
+            raise ValueError(
+                f"s0 must give a state for every component {list(network.components)}, got {list(s0)}."
+            )
+        for cid, state in s0.items():
+            if not 0 <= state < network.components[cid].n_states:
+                raise ValueError(f"s0: {state!r} is not a state number of component {cid!r}.")
         current_states = dict(s0)
         for cid, state in s0.items():
             network.components[cid].current_state = state

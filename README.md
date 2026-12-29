@@ -29,9 +29,48 @@ in progress.
 > other, and a coupling can depend on the parent's previous state and on the child's state when
 > the parent last changed. This package is not affiliated with those authors.
 
+## Quick start
+
+```bash
+pip install ectbn
+```
+
+A generator that fails about every 20 days, and a transformer that fails 5 times as fast while the generator is down:
+
+```python
+import numpy as np
+from ectbn import Component, Network, simulate_gillespie
+
+network = Network()
+network.add_component(Component("generator", [[-0.05, 0.05], [0.50, -0.50]], trigger_states={1}))
+network.add_component(Component("transformer", [[-0.02, 0.02], [0.30, -0.30]], trigger_states={1}))
+network.add_dependency("generator", "transformer", [[0, np.log(5)], [0, 0]])
+
+trajectory = simulate_gillespie(network, T_max=20_000, seed=1)
+print("transformer working:", round(trajectory.component_availability("transformer"), 3))
+```
+
+```text
+transformer working: 0.919
+```
+
+Going the other way, from a log of past events (time, component, new state) to the couplings, is one call:
+
+```text
+fit = ectbn.fit_event_log("my_log.csv", states=["up", "down"], edges=[("generator", "transformer")],
+                          start="2015-01-01", end="2025-01-01")
+print(fit)
+```
+
+`fit_event_log` needs a version after 0.1.1.
+
+**[Read the user guide](https://github.com/Shadowknight9284/ectbn/blob/main/docs/guide.md)** to fit your own event log, step by step. It also explains the terms, the
+error messages and the known limits. The [`examples`](https://github.com/Shadowknight9284/ectbn/tree/main/examples)
+folder has complete scripts.
+
 ## Why the enriched state matters
 
-![Enriched-state ablation](docs/figures/ablation.png)
+![Enriched-state ablation](https://raw.githubusercontent.com/Shadowknight9284/ectbn/main/docs/figures/ablation.png)
 
 A parent component can fail suddenly (Healthy → Failed) or gradually (Healthy → Degraded →
 Failed), and here the true coupling onto its child is 2.5 for a sudden failure and 0.3 for a
@@ -53,6 +92,7 @@ parent's previous state recovers both: 2.52 and 0.27. (Simulated data: 60 replic
   Poisson log-linear regression, with an exact test for whether the MLE exists and Firth's
   penalized estimator when it does not; estimators stratified by each enrichment axis;
   Bayesian and hierarchical estimates.
+- **One-call fitting.** `fit_event_log` goes from a CSV file with dates and named states to a fitted network.
 - **Checks.** An exact continuous-time likelihood-ratio test for proportional hazards; a test
   on cascade delays; exact stationary solutions for small networks.
 - **Tools.** Import of multi-component event logs from CSV; YAML-driven simulation sweeps
@@ -80,16 +120,17 @@ uv run pytest tests/
 | `ectbn.states` | enriched-state context of an edge (previous parent state, child state at the parent's last change) |
 | `ectbn.simulate` | exact Gillespie simulation, `Trajectory`, parallel replications |
 | `ectbn.inference` | exact inference for small networks: enriched joint generator, CTBN amalgamated generator, stationary and transient (`expm`) distributions |
+| `ectbn.learn` | fitting a whole network: `fit_event_log`, `fit_network` |
 | `ectbn.learn.params` | estimation of baseline rates and couplings; unrestricted CTBN intensity-matrix estimates (`estimate_cims`) |
 | `ectbn.learn.structure` | structure learning (planned; empty) |
-| `ectbn.io` | CSV event logs to and from trajectories |
+| `ectbn.io` | event logs (`load_event_log`) to and from trajectories |
 | `ectbn.validate` | proportional-hazards and cascade-delay tests |
 | `ectbn.viz` | plots |
 | `ectbn.suite` | YAML-driven simulation sweeps: `python -m ectbn.suite run sweeps/demo.yaml --out out/` |
 
 ## Citation
 
-If you use this software, please cite it (see also [`CITATION.cff`](CITATION.cff)):
+If you use this software, please cite it (see also [`CITATION.cff`](https://github.com/Shadowknight9284/ectbn/blob/main/CITATION.cff)):
 
 ```bibtex
 @software{tikkawar_ectbn_2026,
@@ -112,8 +153,8 @@ Prof. Michael LuValle (Department of Statistics). Thanks to Robert Mieth for hel
 discussions.
 
 Parts of the code and documentation were written with AI assistance; what was written and how
-it was checked is logged in [`AI_USAGE.md`](AI_USAGE.md).
+it was checked is logged in [`AI_USAGE.md`](https://github.com/Shadowknight9284/ectbn/blob/main/AI_USAGE.md).
 
 ## License
 
-BSD 3-Clause. See [`LICENSE`](LICENSE).
+BSD 3-Clause. See [`LICENSE`](https://github.com/Shadowknight9284/ectbn/blob/main/LICENSE).
