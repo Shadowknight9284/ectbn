@@ -126,7 +126,7 @@ def estimate_theta_multi_parent(
         ``(a_1, ..., a_p)``.
     exposures : dict of tuple to float
         Time spent in state ``k`` in each configuration. Configurations with
-        zero exposure are dropped.
+        zero exposure are dropped, with a warning if they have events.
     n_parents : int
         Number of parents ``p``.
     k, l : int
@@ -175,17 +175,27 @@ def estimate_theta_multi_parent(
     X_rows = []
     y = []
     offset = []
+    no_time = 0
 
     for config in all_configs:
         exposure = exposures.get(config, 0.0)
-        if exposure <= 0.0:
-            continue
         count = counts.get(config, 0)
+        if exposure <= 0.0:
+            no_time += count
+            continue
         row = [1.0] + list(config)  # [intercept, a_1, ..., a_p]
         row.extend(config[i] * config[j] for i, j in pairs)
         X_rows.append(row)
         y.append(count)
         offset.append(np.log(exposure))
+
+    if no_time:
+        warnings.warn(
+            f"Transition ({k},{l}): {no_time} events are left out because they happened in a configuration that "
+            "never lasted any time, which gives them no finite rate.",
+            UserWarning,
+            stacklevel=2,
+        )
 
     if len(X_rows) == 0:
         # No exposure in any configuration: theta and the baseline rate are

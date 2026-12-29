@@ -63,6 +63,8 @@ def compute_exposures_and_counts_by_prev_state(
     Before the parent's first transition its previous state is undefined;
     that time is kept under ``src_prev = None`` rather than dropped. Exclude
     the ``None`` stratum when comparing pathways.
+
+    Events with the same time are all counted, in the order they are listed.
     """
     if (source_id, target_id) not in network.edges:
         raise ValueError(f"No edge ({source_id!r} -> {target_id!r}) in network.")
@@ -83,7 +85,7 @@ def compute_exposures_and_counts_by_prev_state(
             t_curr = events[i].time
             t_next = events[i + 1].time if i < n_events - 1 else traj.T_max
             dt = t_next - t_curr
-            if dt <= 0:
+            if dt < 0:
                 continue
 
             states = events[i].states
@@ -95,7 +97,8 @@ def compute_exposures_and_counts_by_prev_state(
             src_prev = prev_states.get(source_id) if prev_states is not None else None
 
             key = (k, src_prev, a)
-            exposures[key] = exposures.get(key, 0.0) + dt
+            if dt > 0:
+                exposures[key] = exposures.get(key, 0.0) + dt
 
             if i < n_events - 1:
                 next_ev = events[i + 1]
@@ -183,6 +186,8 @@ def compute_exposures_and_counts_by_tgt_at_event(
     -----
     Before the parent's first transition, ``tgt_at_event`` is the child's
     initial state, so unlike ``src_prev`` it is never ``None``.
+
+    Events with the same time are all counted, in the order they are listed.
     """
     if (source_id, target_id) not in network.edges:
         raise ValueError(f"No edge ({source_id!r} -> {target_id!r}) in network.")
@@ -203,7 +208,7 @@ def compute_exposures_and_counts_by_tgt_at_event(
             t_curr = events[i].time
             t_next = events[i + 1].time if i < n_events - 1 else traj.T_max
             dt = t_next - t_curr
-            if dt <= 0:
+            if dt < 0:
                 continue
 
             states = events[i].states
@@ -215,7 +220,8 @@ def compute_exposures_and_counts_by_tgt_at_event(
             tgt_at_event = tgt_at_event_map.get((source_id, target_id)) if tgt_at_event_map is not None else None
 
             key = (k, tgt_at_event, a)
-            exposures[key] = exposures.get(key, 0.0) + dt
+            if dt > 0:
+                exposures[key] = exposures.get(key, 0.0) + dt
 
             if i < n_events - 1:
                 next_ev = events[i + 1]

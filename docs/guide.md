@@ -463,7 +463,8 @@ Most messages say what to change. These need a little more explanation:
 |---|---|
 | `The first row for 'x' says it became 'up'` | The log says a component came back up, but nothing says it went down. It was probably down when watching started: use `initial_states`. |
 | `Skipped 12 rows that repeat the state` | A component was reported `down` twice in a row. Harmless if it is a repeated report. If a repair is missing between the two, the fit will be off. |
-| `events happen at exactly the same time` | Only the first of several events with the same time is counted, so rates come out too low. Common when times are rounded to the day or hour. Use more precise times. |
+| `events happen at exactly the same time` | Common when times are rounded to the day or hour. All of them are counted, in the order of the rows, so if a child fails at the same time as its parent, the parent only gets the credit when its row comes first. Put such rows in the order they really happened. If you don't know the order, don't trust the effects. |
+| `events are left out` | These events happened in a situation that never lasted any time, such as a repair at the same time as the failure. That gives no finite rate. Use more precise times. |
 | `edges name 'x', which never appear in the log` | Check the spelling. A component that never changed cannot be fitted, so leave it out. |
 | `The plain estimate would be infinite` (note `firth`) | Often no such event happened while a parent was down. Firth's method gives a finite number. Trust the wide interval more than the number. |
 | `The data cannot tell these values apart` (note `not identified`) | For example, a parent was never down, or two parents are always down together. Remove or merge a parent. |
