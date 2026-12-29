@@ -56,6 +56,13 @@ def estimate_Q_mle(
     Minimum recommended data: >= 10 transitions per (k,l) pair.
     For < 10 transitions, use estimate_Q_bayesian() instead.
     """
+    missing = [c for c in (state_col, next_state_col, duration_col) if c not in event_df.columns]
+    if missing:
+        raise ValueError(
+            f"The event log has no column {missing}. {duration_col!r} is the time since the component's previous "
+            "change, in the same unit as the rates you want. To fit a log without it, use ectbn.fit_event_log."
+        )
+
     Q_hat = np.zeros((n_states, n_states))
     Q_se = np.zeros((n_states, n_states))
     stats = {}

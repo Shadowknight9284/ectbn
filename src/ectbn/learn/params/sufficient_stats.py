@@ -5,9 +5,59 @@ from ectbn.model.network import Network
 from ectbn.simulate.trajectory import Trajectory
 
 
+def as_trajectory_list(trajectories) -> list[Trajectory]:
+    """
+    Accept one trajectory or several.
+
+    Parameters
+    ----------
+    trajectories : ectbn.Trajectory or iterable of ectbn.Trajectory
+        What the caller passed.
+
+    Returns
+    -------
+    list of ectbn.Trajectory
+        A list in either case.
+
+    Raises
+    ------
+    TypeError
+        If something other than trajectories was given.
+    """
+    if isinstance(trajectories, Trajectory):
+        return [trajectories]
+    trajectories = list(trajectories)
+    for traj in trajectories:
+        if not isinstance(traj, Trajectory):
+            raise TypeError(f"Expected ectbn Trajectory objects, got {type(traj).__name__}.")
+    return trajectories
+
+
+def check_components_observed(components, trajectories: list[Trajectory]) -> None:
+    """
+    Check that every trajectory records the components needed.
+
+    Parameters
+    ----------
+    components : iterable of str
+        Component IDs that are needed.
+    trajectories : list of ectbn.Trajectory
+        Trajectories to check.
+
+    Raises
+    ------
+    ValueError
+        If a trajectory does not record one of the components.
+    """
+    for i, traj in enumerate(trajectories):
+        missing = [c for c in components if traj.events and c not in traj.events[0].states]
+        if missing:
+            raise ValueError(f"Trajectory {i} has no data for components {missing}.")
+
+
 def compute_exposures_and_counts(
     network: Network,
-    trajectories: list[Trajectory]
+    trajectories: Trajectory | list[Trajectory]
 ) -> tuple[dict, dict]:
     """
     Compute exposures and transition counts for all components from trajectories.
@@ -15,7 +65,7 @@ def compute_exposures_and_counts(
     Parameters
     ----------
     network : Network
-    trajectories : list of Trajectory
+    trajectories : Trajectory or list of Trajectory
 
     Returns
     -------
@@ -24,6 +74,9 @@ def compute_exposures_and_counts(
     counts : dict
         { component_id: { (k, l, parent_activation_tuple): int } }
     """
+    trajectories = as_trajectory_list(trajectories)
+    check_components_observed(network.components, trajectories)
+
     exposures = {}
     counts = {}
 

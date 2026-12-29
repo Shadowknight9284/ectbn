@@ -37,6 +37,7 @@ dependencies = [
 [project.urls]
 Homepage = "https://github.com/Shadowknight9284/ectbn"
 Repository = "https://github.com/Shadowknight9284/ectbn"
+Documentation = "https://github.com/Shadowknight9284/ectbn/blob/main/docs/guide.md"
 Issues = "https://github.com/Shadowknight9284/ectbn/issues"
 
 [project.optional-dependencies]

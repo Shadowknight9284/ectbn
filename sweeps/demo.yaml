@@ -1,8 +1,8 @@
 # Quick demo (about a minute on a laptop): edit any value and rerun.
-#   python -m ctmc_network.experiments.suite run sweeps/demo.yaml --out output/suite/demo --workers 4
+#   python -m ectbn.suite run sweeps/demo.yaml --out output/suite/demo --workers 4
 # Then open output/suite/demo/report.html.
 #
-# Fields you can set in `base` or vary in `grid` (see src/ctmc_network/experiments/suite/config.py):
+# Fields you can set in `base` or vary in `grid` (see src/ectbn/suite/config.py):
 #   family          random_dag | layered | hub | chain | sibling
 #   n_components    number of components
 #   min_states, max_states   states per component (a degradation ladder; top state = failed)

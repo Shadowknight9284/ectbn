@@ -16,7 +16,11 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import yaml
+
+try:
+    import yaml
+except ImportError as err:
+    raise ImportError('ectbn.suite needs PyYAML. Install it with: pip install "ectbn[suite]"') from err
 
 FAMILIES = ("random_dag", "layered", "hub", "chain", "sibling")
 ACTIVITY = {

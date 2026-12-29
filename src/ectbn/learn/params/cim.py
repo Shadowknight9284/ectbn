@@ -14,8 +14,10 @@ from collections import defaultdict
 
 import numpy as np
 
+from ectbn.learn.params.sufficient_stats import as_trajectory_list, check_components_observed
 
-def estimate_cims(network, trajectories: list) -> tuple[dict, dict, dict]:
+
+def estimate_cims(network, trajectories) -> tuple[dict, dict, dict]:
     """
     Unrestricted CIM estimates from trajectories, given the graph.
 
@@ -24,7 +26,7 @@ def estimate_cims(network, trajectories: list) -> tuple[dict, dict, dict]:
     network : ectbn.Network
         Provides the components, their state counts, and the parents of each
         component (couplings are ignored).
-    trajectories : list of ectbn.Trajectory
+    trajectories : ectbn.Trajectory or list of ectbn.Trajectory
         Observed or simulated trajectories over the whole network; each is
         used over ``[0, T_max]``.
 
@@ -44,6 +46,8 @@ def estimate_cims(network, trajectories: list) -> tuple[dict, dict, dict]:
     counts: dict[str, dict[tuple, int]] = {c: defaultdict(int) for c in comp_ids}
     exposures: dict[str, dict[tuple, float]] = {c: defaultdict(float) for c in comp_ids}
 
+    trajectories = as_trajectory_list(trajectories)
+    check_components_observed(network.components, trajectories)
     for traj in trajectories:
         events = traj.events
         for i, event in enumerate(events):
